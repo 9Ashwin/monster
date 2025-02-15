@@ -1,0 +1,44 @@
+# monster-pump 服务配置文件
+
+health:
+  enable-http-profiler: false
+  check-path: /health
+  check-address: 0.0.0.0:55082
+redis:
+  addr: 127.0.0.1:6379 # Redis 地址
+  database: 0 # Redis 数据库索引
+  password: monster-dev-password # Redis 密码
+  max-retries: 3 # # 使用默认值即可，不需要在 manifests/env.local 中配置
+  min-idle-conn: 0
+  dial-timeout: 5s
+  read-timeout: 5s
+  write-timeout: 5s
+  # pool-time:
+  pool-size: 10
+  enable-trace: false
+monitorKafka:
+  brokers: 127.0.0.1:9092
+  topic: q_monitor
+  reader:
+    partition: 0
+    group-id: testgroup
+mongo:
+  url: 127.0.0.1:27017
+  database: monster
+  collection: test # mongodb collection name
+  username: monster
+  password: monster-dev-password
+  timeout: 30s
+  tls:
+    use-tls: false
+    nsecure-skip-verify: true
+    # ca-cert: 
+    # cert: 
+    # key: 
+log:
+    level: debug # 日志级别，优先级从低到高依次为：debug, info, warn, error, dpanic, panic, fatal。
+    format: console # 支持的日志输出格式，目前支持 console 和 json 两种。console 其实就是 text 格式。
+    enable-color: true # 是否开启颜色输出，true: 是，false: 否
+    disable-caller: false # 是否开启 caller，如果开启会在日志中显示调用日志所在的文件、函数和行号
+    disable-stacktrace: false # 是否再 panic 及以上级别禁止打印堆栈信息
+    output-paths: stdout # 多个输出，逗号分开。stdout：标准输出，
