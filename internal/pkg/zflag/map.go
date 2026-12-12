@@ -23,7 +23,7 @@ func (mv *mapValue) Set(value string) error {
 		delete(*mv, key)
 	}
 
-	for _, part := range strings.Split(value, ",") {
+	for part := range strings.SplitSeq(value, ",") {
 		parts := strings.SplitN(part, ":", 2)
 		if len(parts) != 2 {
 			return fmt.Errorf("invalid map value: %s", value)

@@ -3,8 +3,10 @@ package cast
 import "time"
 
 // String returns a pointer to the string value passed in.
+//
+//go:fix inline
 func String(v string) *string {
-	return &v
+	return new(v)
 }
 
 // StringValue returns the value of the string pointer passed in or
@@ -20,7 +22,7 @@ func StringValue(v *string) string {
 // string pointers.
 func StringSlice(src []string) []*string {
 	dst := make([]*string, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -30,7 +32,7 @@ func StringSlice(src []string) []*string {
 // string values.
 func StringValueSlice(src []*string) []string {
 	dst := make([]string, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -62,8 +64,10 @@ func StringValueMap(src map[string]*string) map[string]string {
 }
 
 // Bool returns a pointer to the bool value passed in.
+//
+//go:fix inline
 func Bool(v bool) *bool {
-	return &v
+	return new(v)
 }
 
 // BoolValue returns the value of the bool pointer passed in or
@@ -79,7 +83,7 @@ func BoolValue(v *bool) bool {
 // bool pointers.
 func BoolSlice(src []bool) []*bool {
 	dst := make([]*bool, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -89,7 +93,7 @@ func BoolSlice(src []bool) []*bool {
 // bool values.
 func BoolValueSlice(src []*bool) []bool {
 	dst := make([]bool, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -121,8 +125,10 @@ func BoolValueMap(src map[string]*bool) map[string]bool {
 }
 
 // Int returns a pointer to the int value passed in.
+//
+//go:fix inline
 func Int(v int) *int {
-	return &v
+	return new(v)
 }
 
 // IntValue returns the value of the int pointer passed in or
@@ -138,7 +144,7 @@ func IntValue(v *int) int {
 // int pointers.
 func IntSlice(src []int) []*int {
 	dst := make([]*int, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -148,7 +154,7 @@ func IntSlice(src []int) []*int {
 // int values.
 func IntValueSlice(src []*int) []int {
 	dst := make([]int, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -180,8 +186,10 @@ func IntValueMap(src map[string]*int) map[string]int {
 }
 
 // Uint returns a pointer to the uint value passed in.
+//
+//go:fix inline
 func Uint(v uint) *uint {
-	return &v
+	return new(v)
 }
 
 // UintValue returns the value of the uint pointer passed in or
@@ -197,7 +205,7 @@ func UintValue(v *uint) uint {
 // uint pointers.
 func UintSlice(src []uint) []*uint {
 	dst := make([]*uint, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -207,7 +215,7 @@ func UintSlice(src []uint) []*uint {
 // uint values.
 func UintValueSlice(src []*uint) []uint {
 	dst := make([]uint, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -239,8 +247,10 @@ func UintValueMap(src map[string]*uint) map[string]uint {
 }
 
 // Int8 returns a pointer to the int8 value passed in.
+//
+//go:fix inline
 func Int8(v int8) *int8 {
-	return &v
+	return new(v)
 }
 
 // Int8Value returns the value of the int8 pointer passed in or
@@ -256,7 +266,7 @@ func Int8Value(v *int8) int8 {
 // int8 pointers.
 func Int8Slice(src []int8) []*int8 {
 	dst := make([]*int8, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -266,7 +276,7 @@ func Int8Slice(src []int8) []*int8 {
 // int8 values.
 func Int8ValueSlice(src []*int8) []int8 {
 	dst := make([]int8, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -298,8 +308,10 @@ func Int8ValueMap(src map[string]*int8) map[string]int8 {
 }
 
 // Int16 returns a pointer to the int16 value passed in.
+//
+//go:fix inline
 func Int16(v int16) *int16 {
-	return &v
+	return new(v)
 }
 
 // Int16Value returns the value of the int16 pointer passed in or
@@ -315,7 +327,7 @@ func Int16Value(v *int16) int16 {
 // int16 pointers.
 func Int16Slice(src []int16) []*int16 {
 	dst := make([]*int16, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -325,7 +337,7 @@ func Int16Slice(src []int16) []*int16 {
 // int16 values.
 func Int16ValueSlice(src []*int16) []int16 {
 	dst := make([]int16, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -357,8 +369,10 @@ func Int16ValueMap(src map[string]*int16) map[string]int16 {
 }
 
 // Int32 returns a pointer to the int32 value passed in.
+//
+//go:fix inline
 func Int32(v int32) *int32 {
-	return &v
+	return new(v)
 }
 
 // Int32Value returns the value of the int32 pointer passed in or
@@ -374,7 +388,7 @@ func Int32Value(v *int32) int32 {
 // int32 pointers.
 func Int32Slice(src []int32) []*int32 {
 	dst := make([]*int32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -384,7 +398,7 @@ func Int32Slice(src []int32) []*int32 {
 // int32 values.
 func Int32ValueSlice(src []*int32) []int32 {
 	dst := make([]int32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -416,8 +430,10 @@ func Int32ValueMap(src map[string]*int32) map[string]int32 {
 }
 
 // Int64 returns a pointer to the int64 value passed in.
+//
+//go:fix inline
 func Int64(v int64) *int64 {
-	return &v
+	return new(v)
 }
 
 // Int64Value returns the value of the int64 pointer passed in or
@@ -433,7 +449,7 @@ func Int64Value(v *int64) int64 {
 // int64 pointers.
 func Int64Slice(src []int64) []*int64 {
 	dst := make([]*int64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -443,7 +459,7 @@ func Int64Slice(src []int64) []*int64 {
 // int64 values.
 func Int64ValueSlice(src []*int64) []int64 {
 	dst := make([]int64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -475,8 +491,10 @@ func Int64ValueMap(src map[string]*int64) map[string]int64 {
 }
 
 // Uint8 returns a pointer to the uint8 value passed in.
+//
+//go:fix inline
 func Uint8(v uint8) *uint8 {
-	return &v
+	return new(v)
 }
 
 // Uint8Value returns the value of the uint8 pointer passed in or
@@ -492,7 +510,7 @@ func Uint8Value(v *uint8) uint8 {
 // uint8 pointers.
 func Uint8Slice(src []uint8) []*uint8 {
 	dst := make([]*uint8, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -502,7 +520,7 @@ func Uint8Slice(src []uint8) []*uint8 {
 // uint8 values.
 func Uint8ValueSlice(src []*uint8) []uint8 {
 	dst := make([]uint8, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -534,8 +552,10 @@ func Uint8ValueMap(src map[string]*uint8) map[string]uint8 {
 }
 
 // Uint16 returns a pointer to the uint16 value passed in.
+//
+//go:fix inline
 func Uint16(v uint16) *uint16 {
-	return &v
+	return new(v)
 }
 
 // Uint16Value returns the value of the uint16 pointer passed in or
@@ -551,7 +571,7 @@ func Uint16Value(v *uint16) uint16 {
 // uint16 pointers.
 func Uint16Slice(src []uint16) []*uint16 {
 	dst := make([]*uint16, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -561,7 +581,7 @@ func Uint16Slice(src []uint16) []*uint16 {
 // uint16 values.
 func Uint16ValueSlice(src []*uint16) []uint16 {
 	dst := make([]uint16, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -593,8 +613,10 @@ func Uint16ValueMap(src map[string]*uint16) map[string]uint16 {
 }
 
 // Uint32 returns a pointer to the uint32 value passed in.
+//
+//go:fix inline
 func Uint32(v uint32) *uint32 {
-	return &v
+	return new(v)
 }
 
 // Uint32Value returns the value of the uint32 pointer passed in or
@@ -610,7 +632,7 @@ func Uint32Value(v *uint32) uint32 {
 // uint32 pointers.
 func Uint32Slice(src []uint32) []*uint32 {
 	dst := make([]*uint32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -620,7 +642,7 @@ func Uint32Slice(src []uint32) []*uint32 {
 // uint32 values.
 func Uint32ValueSlice(src []*uint32) []uint32 {
 	dst := make([]uint32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -652,8 +674,10 @@ func Uint32ValueMap(src map[string]*uint32) map[string]uint32 {
 }
 
 // Uint64 returns a pointer to the uint64 value passed in.
+//
+//go:fix inline
 func Uint64(v uint64) *uint64 {
-	return &v
+	return new(v)
 }
 
 // Uint64Value returns the value of the uint64 pointer passed in or
@@ -669,7 +693,7 @@ func Uint64Value(v *uint64) uint64 {
 // uint64 pointers.
 func Uint64Slice(src []uint64) []*uint64 {
 	dst := make([]*uint64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -679,7 +703,7 @@ func Uint64Slice(src []uint64) []*uint64 {
 // uint64 values.
 func Uint64ValueSlice(src []*uint64) []uint64 {
 	dst := make([]uint64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -711,8 +735,10 @@ func Uint64ValueMap(src map[string]*uint64) map[string]uint64 {
 }
 
 // Float32 returns a pointer to the float32 value passed in.
+//
+//go:fix inline
 func Float32(v float32) *float32 {
-	return &v
+	return new(v)
 }
 
 // Float32Value returns the value of the float32 pointer passed in or
@@ -728,7 +754,7 @@ func Float32Value(v *float32) float32 {
 // float32 pointers.
 func Float32Slice(src []float32) []*float32 {
 	dst := make([]*float32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -738,7 +764,7 @@ func Float32Slice(src []float32) []*float32 {
 // float32 values.
 func Float32ValueSlice(src []*float32) []float32 {
 	dst := make([]float32, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -770,8 +796,10 @@ func Float32ValueMap(src map[string]*float32) map[string]float32 {
 }
 
 // Float64 returns a pointer to the float64 value passed in.
+//
+//go:fix inline
 func Float64(v float64) *float64 {
-	return &v
+	return new(v)
 }
 
 // Float64Value returns the value of the float64 pointer passed in or
@@ -787,7 +815,7 @@ func Float64Value(v *float64) float64 {
 // float64 pointers.
 func Float64Slice(src []float64) []*float64 {
 	dst := make([]*float64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -797,7 +825,7 @@ func Float64Slice(src []float64) []*float64 {
 // float64 values.
 func Float64ValueSlice(src []*float64) []float64 {
 	dst := make([]float64, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}
@@ -829,8 +857,10 @@ func Float64ValueMap(src map[string]*float64) map[string]float64 {
 }
 
 // Time returns a pointer to the time.Time value passed in.
+//
+//go:fix inline
 func Time(v time.Time) *time.Time {
-	return &v
+	return new(v)
 }
 
 // TimeValue returns the value of the time.Time pointer passed in or
@@ -876,7 +906,7 @@ func TimeUnixMilli(t time.Time) int64 {
 // time.Time pointers.
 func TimeSlice(src []time.Time) []*time.Time {
 	dst := make([]*time.Time, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		dst[i] = &(src[i])
 	}
 	return dst
@@ -886,7 +916,7 @@ func TimeSlice(src []time.Time) []*time.Time {
 // time.Time values.
 func TimeValueSlice(src []*time.Time) []time.Time {
 	dst := make([]time.Time, len(src))
-	for i := 0; i < len(src); i++ {
+	for i := range src {
 		if src[i] != nil {
 			dst[i] = *(src[i])
 		}

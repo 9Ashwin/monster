@@ -1,5 +1,7 @@
 package meta
 
+import "maps"
+
 type KpiOption func(*KpiOptions)
 
 type KpiOptions struct {
@@ -65,8 +67,6 @@ func WithCostTime(costTime int64) KpiOption {
 
 func WithExtra(extra map[string]any) KpiOption {
 	return func(o *KpiOptions) {
-		for key, value := range extra {
-			o.Kpi[key] = value
-		}
+		maps.Copy(o.Kpi, extra)
 	}
 }

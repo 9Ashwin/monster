@@ -3,6 +3,7 @@ package mongo
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -112,10 +113,8 @@ func (ms *MongoSink) collectimonsterists(name string) (bool, error) {
 		return false, fmt.Errorf("failed to get collection name: %w", err)
 	}
 
-	for _, coll := range colNames {
-		if coll == name {
-			return true, nil
-		}
+	if slices.Contains(colNames, name) {
+		return true, nil
 	}
 
 	return false, nil

@@ -9,9 +9,7 @@ type WaitGroupWrapper struct {
 }
 
 func (w *WaitGroupWrapper) Wrap(cb func()) {
-	w.Add(1)
-	go func() {
+	w.Go(func() {
 		cb()
-		w.Done()
-	}()
+	})
 }

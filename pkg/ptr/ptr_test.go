@@ -26,7 +26,7 @@ import (
 
 func TestAllPtrFieldsNil(t *testing.T) {
 	testCases := []struct {
-		obj      interface{}
+		obj      any
 		expected bool
 	}{
 		{struct{}{}, true},
@@ -76,23 +76,23 @@ func TestRef(t *testing.T) {
 	type T int
 
 	val := T(0)
-	pointer := To(val)
+	pointer := new(val)
 	if *pointer != val {
 		t.Errorf("expected %d, got %d", val, *pointer)
 	}
 
 	val = T(1)
-	pointer = To(val)
+	pointer = new(val)
 	if *pointer != val {
 		t.Errorf("expected %d, got %d", val, *pointer)
 	}
 }
 
 func TestFrom(t *testing.T) {
-	assert.Equal(t, 543, From(To(543)))
-	assert.Equal(t, "Alice", From(To("Alice")))
+	assert.Equal(t, 543, From(new(543)))
+	assert.Equal(t, "Alice", From(new("Alice")))
 	assert.Zero(t, From[int](nil))
-	assert.Nil(t, From[interface{}](nil))
+	assert.Nil(t, From[any](nil))
 	assert.Nil(t, From(To[fmt.Stringer](nil)))
 }
 
@@ -113,7 +113,7 @@ func TestFromOr(t *testing.T) {
 }
 
 func TestIsNil(t *testing.T) {
-	assert.False(t, IsNil(To(1)))
+	assert.False(t, IsNil(new(1)))
 	assert.True(t, IsNil[int](nil))
 }
 
@@ -124,7 +124,7 @@ func TestClone(t *testing.T) {
 	assert.True(t, Clone(&v) != &v)
 	assert.True(t, Equal(Clone(&v), &v))
 
-	src := To(1)
+	src := new(1)
 	dst := Clone(&src)
 	assert.Equal(t, &src, dst)
 	assert.True(t, src == *dst)
@@ -133,7 +133,7 @@ func TestClone(t *testing.T) {
 func TestCloneBy(t *testing.T) {
 	assert.True(t, IsNil(CloneBy(((**int)(nil)), Clone[int])))
 
-	src := To(1)
+	src := new(1)
 	dst := CloneBy(&src, Clone[int])
 	assert.Equal(t, &src, dst)
 	assert.False(t, src == *dst)
@@ -160,14 +160,14 @@ func TestEqual(t *testing.T) {
 }
 
 func TestEqualTo(t *testing.T) {
-	assert.True(t, EqualTo(To(1), 1))
-	assert.False(t, EqualTo(To(2), 1))
+	assert.True(t, EqualTo(new(1), 1))
+	assert.False(t, EqualTo(new(2), 1))
 	assert.False(t, EqualTo(nil, 0))
 }
 
 func TestMap(t *testing.T) {
 	i := 1
-	assert.Equal(t, To("1"), Map(&i, strconv.Itoa))
+	assert.Equal(t, new("1"), Map(&i, strconv.Itoa))
 	assert.True(t, Map(nil, strconv.Itoa) == nil)
 
 	assert.NotPanics(t, func() {

@@ -41,7 +41,7 @@ func Split(outlet streams.Outlet, predicate func(any) bool) [2]streams.Flow {
 // This can be useful when writing to multiple sinks is required.
 func FanOut(outlet streams.Outlet, magnitude int) []streams.Flow {
 	var out []streams.Flow
-	for i := 0; i < magnitude; i++ {
+	for range magnitude {
 		out = append(out, NewPassThrough())
 	}
 
@@ -51,7 +51,7 @@ func FanOut(outlet streams.Outlet, magnitude int) []streams.Flow {
 				socket.In() <- element
 			}
 		}
-		for i := 0; i < magnitude; i++ {
+		for i := range magnitude {
 			close(out[i].In())
 		}
 	}()
@@ -63,7 +63,7 @@ func FanOut(outlet streams.Outlet, magnitude int) []streams.Flow {
 // This can be useful when work can be parallelized across multiple cores.
 func RoundRobin(outlet streams.Outlet, magnitude int) []streams.Flow {
 	out := make([]streams.Flow, magnitude)
-	for i := 0; i < magnitude; i++ {
+	for i := range magnitude {
 		out[i] = NewPassThrough()
 		go func(o streams.Flow) {
 			defer close(o.In())

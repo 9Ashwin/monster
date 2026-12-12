@@ -27,19 +27,19 @@ import (
 //
 // This function is only valid for structs and pointers to structs.  Any other
 // type will cause a panic.  Passing a typed nil pointer will return true.
-func AllPtrFieldsNil(obj interface{}) bool {
+func AllPtrFieldsNil(obj any) bool {
 	v := reflect.ValueOf(obj)
 	if !v.IsValid() {
 		panic(fmt.Sprintf("reflect.ValueOf() produced a non-valid Value for %#v", obj))
 	}
-	if v.Kind() == reflect.Ptr {
+	if v.Kind() == reflect.Pointer {
 		if v.IsNil() {
 			return true
 		}
 		v = v.Elem()
 	}
-	for i := 0; i < v.NumField(); i++ {
-		if v.Field(i).Kind() == reflect.Ptr && !v.Field(i).IsNil() {
+	for _, field := range v.Fields() {
+		if field.Kind() == reflect.Pointer && !field.IsNil() {
 			return false
 		}
 	}
@@ -47,8 +47,10 @@ func AllPtrFieldsNil(obj interface{}) bool {
 }
 
 // To returns a pointer to the given value.
+//
+//go:fix inline
 func To[T any](v T) *T {
-	return &v
+	return new(v)
 }
 
 // From returns the value pointed to by the pointer p.
@@ -142,5 +144,5 @@ func Map[F, T any](p *F, f func(F) T) *T {
 	if p == nil {
 		return nil
 	}
-	return To(f(*p))
+	return new(f(*p))
 }

@@ -31,7 +31,7 @@ type LogsOptions struct {
 	// to the different logging formats. Only the options for the selected
 	// format get used, but all of them get validated.
 	// Only available when the LoggingAlphaOptions feature gate is enabled.
-	Options logsapi.FormatOptions `json:"-,omitempty" mapstructure:"-"`
+	Options logsapi.FormatOptions `json:"-" mapstructure:"-"`
 }
 
 // NewLogsOptions creates an Options object with default parameters.

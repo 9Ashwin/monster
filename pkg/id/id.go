@@ -3,6 +3,7 @@ package id
 import (
 	"math/rand"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -11,10 +12,10 @@ func RandomNumeric(size int) string {
 	if size <= 0 {
 		panic("{ size : " + strconv.Itoa(size) + " } must be more than 0 ")
 	}
-	value := ""
-	for index := 0; index < size; index++ {
-		value += strconv.Itoa(r.Intn(10))
+	var value strings.Builder
+	for range size {
+		value.WriteString(strconv.Itoa(r.Intn(10)))
 	}
 
-	return value
+	return value.String()
 }

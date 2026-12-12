@@ -11,10 +11,8 @@ type OrgCache struct {
 
 func NewOrgCache(redisClient *redis.Client) *OrgCache {
 	return &OrgCache{
-		base: base{
-			redisClient: redisClient,
-			keyPrefix:   "org:",
-		},
+		redisClient: redisClient,
+		keyPrefix:   "org:",
 	}
 }
 

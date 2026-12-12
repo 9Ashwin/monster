@@ -125,7 +125,7 @@ func commentsString(comments protogen.Comments) string {
 		return ""
 	}
 	var b []byte
-	for _, line := range strings.Split(strings.TrimSuffix(string(cmts), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(string(cmts), "\n"), "\n") {
 		b = append(b, line...)
 	}
 	return string(b)

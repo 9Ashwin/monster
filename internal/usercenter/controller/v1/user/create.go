@@ -24,7 +24,7 @@ func (b *Controller) Create(c *gin.Context) {
 	validate := validator.New()
 	err := validate.Struct(r)
 	if err != nil {
-		core.WriteResponse(c, errno.ErrInvalidParameter.SetMessage(err.Error()), nil)
+		core.WriteResponse(c, errno.ErrInvalidParameter.SetMessage("%s", err.Error()), nil)
 		return
 	}
 

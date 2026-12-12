@@ -60,10 +60,10 @@ func (p *AILIYUNProvider) Send(ctx context.Context, rq *types.TemplateMsgRequest
 	}
 
 	sendReq := &dysmsapi.SendSmsRequest{
-		PhoneNumbers:  tea.String(rq.PhoneNumber),
-		SignName:      tea.String(rq.SignName),
-		TemplateCode:  tea.String(strconv.FormatInt(rq.TemplateCode, 10)),
-		TemplateParam: tea.String(rq.Content),
+		PhoneNumbers:  new(rq.PhoneNumber),
+		SignName:      new(rq.SignName),
+		TemplateCode:  new(strconv.FormatInt(rq.TemplateCode, 10)),
+		TemplateParam: new(rq.Content),
 	}
 
 	sendResp, err := p.client.SendSms(sendReq)

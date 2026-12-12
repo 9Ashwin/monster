@@ -1,6 +1,7 @@
 package strings
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -116,13 +117,7 @@ func Filter(list []string, strToFilter string) (newList []string) {
 
 // Contains returns true if a list contains a string.
 func Contains(list []string, strToSearch string) bool {
-	for _, item := range list {
-		if item == strToSearch {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(list, strToSearch)
 }
 
 func FrequencySort(list []string) []string {

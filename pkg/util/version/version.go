@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -74,7 +75,7 @@ func parse(str string, semver bool) (*Version, error) {
 		}
 		v.preRelease, v.buildMetadata = extraParts[1], extraParts[2]
 
-		for _, comp := range strings.Split(v.preRelease, ".") {
+		for comp := range strings.SplitSeq(v.preRelease, ".") {
 			if _, err := strconv.ParseUint(comp, 10, 0); err == nil {
 				if strings.HasPrefix(comp, "0") && comp != "0" {
 					return nil, fmt.Errorf("illegal zero-prefixed version component %q in %q", comp, str)
@@ -98,8 +99,8 @@ func HighestSupportedVersion(versions []string) (*Version, error) {
 		theErr                  error
 	)
 
-	for i := len(versions) - 1; i >= 0; i-- {
-		currentHighestVer, err := ParseGeneric(versions[i])
+	for _, version := range slices.Backward(versions) {
+		currentHighestVer, err := ParseGeneric(version)
 		if err != nil {
 			theErr = err
 			continue

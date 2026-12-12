@@ -3,7 +3,6 @@ package ailiyun
 import (
 	openapi "github.com/alibabacloud-go/darabonba-openapi/client"
 	dysmsapi "github.com/alibabacloud-go/dysmsapi-20170525/v2/client"
-	"github.com/alibabacloud-go/tea/tea"
 	"github.com/spf13/pflag"
 )
 
@@ -42,8 +41,8 @@ func (o *Options) AddFlags(fs *pflag.FlagSet) {
 
 func (o *SmsOptions) NewSmsClient() (_result *dysmsapi.Client, _err error) {
 	config := &openapi.Config{}
-	config.AccessKeyId = tea.String(o.AccessKeySecret)
-	config.AccessKeySecret = tea.String(o.AccessKeyId)
+	config.AccessKeyId = new(o.AccessKeySecret)
+	config.AccessKeySecret = new(o.AccessKeyId)
 	_result = &dysmsapi.Client{}
 	_result, _err = dysmsapi.NewClient(config)
 	return _result, _err

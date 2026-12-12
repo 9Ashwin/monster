@@ -12,8 +12,8 @@ func GetValidateFuncs(v any) map[string]reflect.Value {
 	funcs := make(map[string]reflect.Value)
 	typeOf := reflect.TypeOf(v)
 	valueOf := reflect.ValueOf(v)
-	for i := 0; i < typeOf.NumMethod(); i++ {
-		m := typeOf.Method(i)
+	for m := range typeOf.Methods() {
+		m := m
 		val := valueOf.MethodByName(m.Name)
 		if !val.IsValid() {
 			continue
@@ -28,7 +28,7 @@ func GetValidateFuncs(v any) map[string]reflect.Value {
 			continue
 		}
 
-		if typ.In(0) != reflect.TypeOf((*context.Context)(nil)).Elem() {
+		if typ.In(0) != reflect.TypeFor[context.Context]() {
 			continue
 		}
 
@@ -41,7 +41,7 @@ func GetValidateFuncs(v any) map[string]reflect.Value {
 			continue
 		}
 
-		if typ.Out(0) != reflect.TypeOf((*error)(nil)).Elem() {
+		if typ.Out(0) != reflect.TypeFor[error]() {
 			continue
 		}
 

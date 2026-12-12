@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"hash/fnv"
-	"io/ioutil"
 	"os"
 )
 
@@ -39,9 +38,9 @@ func ReadMachineID() []byte {
 }
 
 func readPlatformMachineID() (string, error) {
-	b, err := ioutil.ReadFile("/etc/machine-id")
+	b, err := os.ReadFile("/etc/machine-id")
 	if err != nil || len(b) == 0 {
-		b, err = ioutil.ReadFile("/sys/class/dmi/id/product_uuid")
+		b, err = os.ReadFile("/sys/class/dmi/id/product_uuid")
 	}
 	return string(b), err
 }
