@@ -1,0 +1,109 @@
+<svg viewBox="0 0 960 620" width="960" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; fill: #1e293b; }
+    .title { font-size: 16px; font-weight: 600; }
+    .table { font-size: 12px; font-weight: 600; }
+    .field { font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+    .note { font-size: 10px; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#22c55e"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#a855f7"/>
+    </marker>
+  </defs>
+
+  <text x="480" y="32" class="title" text-anchor="middle">Data model: templates, scenes, history and billing</text>
+
+  <!-- sms_template: x=55, y=80, w=250, h=146 -->
+  <rect x="55" y="80" width="250" height="146" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="67" y="100" class="table" fill="#1e40af">sms_template</text>
+  <text x="67" y="118" class="field">id                  PK</text>
+  <text x="67" y="134" class="field">template_code       UK</text>
+  <text x="67" y="150" class="field">ext_code</text>
+  <text x="67" y="166" class="field">brand</text>
+  <text x="67" y="182" class="field">demander_id         FK</text>
+  <text x="67" y="198" class="field">marketing_program_id</text>
+
+  <!-- sms_configuration: x=55, y=260, w=250, h=118 -->
+  <rect x="55" y="260" width="250" height="118" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="67" y="280" class="table" fill="#1e40af">sms_configuration</text>
+  <text x="67" y="298" class="field">id                  PK</text>
+  <text x="67" y="314" class="field">template_code       FK</text>
+  <text x="67" y="330" class="field">config_key</text>
+  <text x="67" y="346" class="field">config_value</text>
+
+  <!-- sms_scene: x=55, y=410, w=250, h=134 -->
+  <rect x="55" y="410" width="250" height="134" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="67" y="430" class="table" fill="#1e40af">sms_scene</text>
+  <text x="67" y="448" class="field">id                  PK</text>
+  <text x="67" y="464" class="field">ext_code + app      UK</text>
+  <text x="67" y="480" class="field">template_code</text>
+  <text x="67" y="496" class="field">brand</text>
+  <text x="67" y="512" class="field">marketing_program_id</text>
+
+  <!-- sms_history: x=355, y=80, w=250, h=160 -->
+  <rect x="355" y="80" width="250" height="160" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="367" y="100" class="table" fill="#b45309">sms_history</text>
+  <text x="367" y="118" class="field">id                  PK</text>
+  <text x="367" y="134" class="field">message_template_id FK</text>
+  <text x="367" y="150" class="field">ext_code</text>
+  <text x="367" y="166" class="field">brand</text>
+  <text x="367" y="182" class="field">demander_id         FK</text>
+  <text x="367" y="198" class="field">provider</text>
+  <text x="367" y="214" class="field">report_status</text>
+
+  <!-- sms_demander: x=355, y=280, w=250, h=118 -->
+  <rect x="355" y="280" width="250" height="118" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="367" y="300" class="table" fill="#6b21a8">sms_demander</text>
+  <text x="367" y="318" class="field">id                  PK</text>
+  <text x="367" y="334" class="field">io                  UK</text>
+  <text x="367" y="350" class="field">brand</text>
+  <text x="367" y="366" class="field">fiscal_year</text>
+
+  <!-- sms_report_detail: x=655, y=80, w=250, h=150 -->
+  <rect x="655" y="80" width="250" height="150" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="667" y="100" class="table" fill="#166534">sms_report_detail</text>
+  <text x="667" y="118" class="field">id                  PK</text>
+  <text x="667" y="134" class="field">date + ext_code     UK</text>
+  <text x="667" y="150" class="field">provider</text>
+  <text x="667" y="166" class="field">message_type</text>
+  <text x="667" y="182" class="field">demander_id</text>
+  <text x="667" y="198" class="field">cost</text>
+
+  <!-- sms_report: x=655, y=270, w=250, h=134 -->
+  <rect x="655" y="270" width="250" height="134" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="667" y="290" class="table" fill="#166534">sms_report</text>
+  <text x="667" y="308" class="field">id                  PK</text>
+  <text x="667" y="324" class="field">month + brand       UK</text>
+  <text x="667" y="340" class="field">demander_id</text>
+  <text x="667" y="356" class="field">provider</text>
+  <text x="667" y="372" class="field">cost</text>
+
+  <!-- Relationships -->
+  <path d="M180,231 L180,249" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="192" y="244" class="note">template_code</text>
+
+  <path d="M305,118 L344,118" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="325" y="108" class="note" text-anchor="middle">1:N</text>
+
+  <path d="M305,150 C335,150 335,464 316,464" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="318" y="300" class="note" writing-mode="tb">ext_code</text>
+
+  <path d="M480,275 L480,251" fill="none" stroke="#a855f7" stroke-width="1.5" marker-end="url(#arrow-purple)"/>
+  <text x="492" y="265" class="note">demander_id</text>
+
+  <path d="M605,118 L644,118" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-green)"/>
+  <text x="631" y="134" class="note" text-anchor="middle">aggregate</text>
+
+  <path d="M780,235 L780,259" fill="none" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-green)"/>
+  <text x="792" y="250" class="note">roll up</text>
+
+  <text x="55" y="566" class="note">sms_mp_brand maps brand to marketing_program_id; demander_id references sms_demander.id.</text>
+  <text x="55" y="584" class="note">PK primary key  UK unique  FK reference  dashed line = derived data</text>
+</svg>

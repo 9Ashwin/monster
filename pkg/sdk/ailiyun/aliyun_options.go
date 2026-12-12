@@ -6,43 +6,45 @@ import (
 	"github.com/spf13/pflag"
 )
 
+// Options groups the Aliyun SDK configuration.
 type Options struct {
 	SmsOptions SmsOptions `json:"ailiyun" mapstructure:"ailiyun"`
 }
 
-// SmsOptions contains configuration options for logging.
+// SmsOptions holds Aliyun SMS credentials.
+//
+// Credentials are intentionally empty by default: a repository that ships
+// working keys is a leaked-key report waiting to happen. Inject them through
+// the config file or ALIYUN_ACCESS_KEY_ID / ALIYUN_ACCESS_KEY_SECRET.
 type SmsOptions struct {
 	AccessKeyId     string `json:"accessKeyId,omitempty" mapstructure:"accessKeyId"`
 	AccessKeySecret string `json:"accessKeySecret,omitempty" mapstructure:"accessKeySecret"`
 }
 
-// NewOptions creates a new SmsOptions object with default values.
+// NewOptions creates an empty SmsOptions value.
 func NewOptions() *Options {
-	return &Options{
-		SmsOptions: SmsOptions{
-			AccessKeyId:     "console",
-			AccessKeySecret: "console",
-		},
-	}
-
+	return &Options{}
 }
 
-// Validate verifies flags passed to LogsOptions.
+// Validate verifies flags passed to SmsOptions.
 func (o *Options) Validate() []error {
-	var errs []error
-
-	return errs
+	return nil
 }
 
 // AddFlags adds command line flags for the configuration.
 func (o *Options) AddFlags(fs *pflag.FlagSet) {
-	fs.StringVar(&o.SmsOptions.AccessKeyId, "log.format", o.SmsOptions.AccessKeySecret, "Log output `FORMAT`, support plain or json format.")
+	if fs == nil {
+		return
+	}
+	fs.StringVar(&o.SmsOptions.AccessKeyId, "ailiyun.access-key-id", o.SmsOptions.AccessKeyId, "Aliyun AccessKey ID.")
+	fs.StringVar(&o.SmsOptions.AccessKeySecret, "ailiyun.access-key-secret", o.SmsOptions.AccessKeySecret, "Aliyun AccessKey secret.")
 }
 
+// NewSmsClient builds a client from the configured credentials.
 func (o *SmsOptions) NewSmsClient() (_result *dysmsapi.Client, _err error) {
 	config := &openapi.Config{}
-	config.AccessKeyId = new(o.AccessKeySecret)
-	config.AccessKeySecret = new(o.AccessKeyId)
+	config.AccessKeyId = new(o.AccessKeyId)
+	config.AccessKeySecret = new(o.AccessKeySecret)
 	_result, _err = dysmsapi.NewClient(config)
 	return _result, _err
 }

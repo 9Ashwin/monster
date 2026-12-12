@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	// 初始化 go-redis 客户端
+	// Create the go-redis client.
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     "localhost:6379",
 		Password: "",
@@ -16,14 +16,14 @@ func main() {
 	})
 	defer rdb.Close()
 
-	// 创建 RedisLock 实例
+	// Create the RedisLock instance.
 	lock := NewRedisLock(rdb, "my_lock_key")
-	lock.SetExpire(30) // 设置锁的超时时间为 30 秒
+	lock.SetExpire(30) // Lock expires after 30 seconds.
 
-	// 获取锁
+	// Acquire the lock.
 	if acquired, err := lock.AcquireCtx(context.Background()); acquired {
 		defer func() { _, _ = lock.ReleaseCtx(context.Background()) }()
-		// 安全地执行业务逻辑
+		// Run the business logic while holding the lock.
 		fmt.Println("Lock acquired, doing work...")
 	} else {
 		if err != nil {

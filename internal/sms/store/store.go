@@ -30,6 +30,10 @@ type IStore interface {
 	Configurations() ConfigurationStore
 	Histories() HistoryStore
 	Interactions() InteractionStore
+	Scenes() SceneStore
+	Demanders() DemanderStore
+	MPBrands() MPBrandStore
+	Reports() ReportStore
 }
 
 // datastore is an implementation of IStore that provides methods
@@ -95,7 +99,27 @@ func (ds *datastore) Histories() HistoryStore {
 	return newHistoryStore(ds)
 }
 
-// Interactions returns an initialized instance of UserStore.
+// Interactions returns an initialized instance of InteractionStore.
 func (ds *datastore) Interactions() InteractionStore {
 	return newInteractionStore(ds)
+}
+
+// Scenes returns an initialized instance of SceneStore.
+func (ds *datastore) Scenes() SceneStore {
+	return newSceneStore(ds)
+}
+
+// Demanders returns an initialized instance of DemanderStore.
+func (ds *datastore) Demanders() DemanderStore {
+	return newDemanderStore(ds)
+}
+
+// MPBrands returns an initialized instance of MPBrandStore.
+func (ds *datastore) MPBrands() MPBrandStore {
+	return newMPBrandStore(ds)
+}
+
+// Reports returns an initialized instance of ReportStore.
+func (ds *datastore) Reports() ReportStore {
+	return newReportStore(ds)
 }

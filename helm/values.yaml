@@ -1,0 +1,220 @@
+# Monster Helm values.
+#
+# Credentials in this file are development defaults. Override them with
+# --set, a values file you do not commit, or an existing Secret.
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  imagePullSecrets: []
+  # (empty = cluster default; "-" forces storageClassName: "")
+  storageClass: ""
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+
+# Application images. Set repository to your registry before installing.
+images:
+  usercenter:
+    repository: monster-usercenter
+    tag: latest
+    pullPolicy: IfNotPresent
+  sms:
+    repository: monster-sms
+    tag: latest
+    pullPolicy: IfNotPresent
+  pump:
+    repository: monster-pump
+    tag: latest
+    pullPolicy: IfNotPresent
+  nightwatch:
+    repository: monster-nightwatch
+    tag: latest
+    pullPolicy: IfNotPresent
+
+credentials:
+  mysqlRootPassword: monster-dev-root
+  mysqlPassword: monster-dev-password
+  redisPassword: monster-dev-password
+  mongoPassword: monster-dev-password
+  jwtKey: monster-dev-jwt-key-change-me
+  aliyunAccessKeyId: ""
+  aliyunAccessKeySecret: ""
+  grafanaPassword: admin
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+mysql:
+  enabled: true
+  # External host when enabled=false (empty = in-cluster Service).
+  host: ""
+  image:
+    repository: mysql
+    tag: "8.0"
+  service:
+    port: 3306
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  resources: {}
+  # Initialize the schema and seed data from helm/files. Disable when the
+  # database is managed outside the cluster.
+  initSchema: true
+
+redis:
+  enabled: true
+  # External host when enabled=false (empty = in-cluster Service).
+  host: ""
+  image:
+    repository: redis
+    tag: 7-alpine
+  service:
+    port: 6379
+  persistence:
+    enabled: false
+    size: 1Gi
+    storageClass: ""
+  resources: {}
+
+kafka:
+  enabled: true
+  # External host when enabled=false (empty = in-cluster Service).
+  host: ""
+  image:
+    repository: apache/kafka
+    tag: 3.7.2
+  service:
+    port: 9092
+  persistence:
+    enabled: false
+    size: 5Gi
+    storageClass: ""
+  resources: {}
+
+mongo:
+  enabled: true
+  # External host when enabled=false (empty = in-cluster Service).
+  host: ""
+  image:
+    repository: mongo
+    tag: "7"
+  service:
+    port: 27017
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+  resources: {}
+
+jaeger:
+  enabled: true
+  image:
+    repository: jaegertracing/all-in-one
+    tag: 1.62.0
+  service:
+    uiPort: 16686
+    otlpGrpcPort: 4317
+    otlpHTTPPort: 4318
+
+prometheus:
+  enabled: true
+  image:
+    repository: prom/prometheus
+    tag: v2.55.1
+  service:
+    port: 9090
+
+grafana:
+  enabled: true
+  image:
+    repository: grafana/grafana
+    tag: 11.3.0
+  service:
+    port: 3000
+
+# Application services. Each entry renders a Deployment and, when ports are
+# set, a Service. `config` selects the file rendered into the config Secret.
+services:
+  usercenter:
+    enabled: true
+    replicas: 1
+    config: monster-usercenter.yaml
+    httpPort: 9090
+    grpcPort: 3380
+    resources: {}
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 15
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  sms:
+    enabled: true
+    replicas: 1
+    config: monster-sms.yaml
+    httpPort: 9093
+    resources: {}
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 15
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  pump:
+    enabled: true
+    replicas: 1
+    config: monster-pump.yaml
+    resources: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  nightwatch:
+    enabled: true
+    replicas: 1
+    config: monster-nightwatch.yaml
+    resources: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: monster.local
+      paths:
+        - path: /
+          pathType: Prefix
+          service: sms
+          port: 9093
+  tls: []

@@ -2,69 +2,117 @@ package template
 
 import (
 	"context"
+	"fmt"
+
 	"github.com/ashwinyue/monster/internal/sms/model"
 	"github.com/ashwinyue/monster/internal/sms/types"
 	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
 )
 
-// Update updates a template's information in the database.
+// Update updates a template's information and rate-limit rules.
 func (t *templateBiz) Update(ctx context.Context, id int64, rq *v1.UpdateTemplateRequest) error {
-	var err error
-	filters := map[string]any{"id": id}
-	orderM, err := t.ds.Templates().Fetch(ctx, filters)
+	templateM, err := t.ds.Templates().Fetch(ctx, map[string]any{"id": id})
 	if err != nil {
-		return err
+		return fmt.Errorf("template: fetch %d: %w", id, err)
 	}
 
 	if rq.Sign != nil {
-		orderM.Sign = *rq.Sign
+		templateM.Sign = *rq.Sign
 	}
-
 	if rq.Content != nil {
-		orderM.Content = *rq.Content
+		templateM.Content = *rq.Content
 	}
-
 	if rq.Type != nil {
-		orderM.Type = *rq.Type
+		templateM.Type = *rq.Type
 	}
-
 	if rq.TemplateName != nil {
-		orderM.TemplateName = *rq.TemplateName
+		templateM.TemplateName = *rq.TemplateName
 	}
-
 	if rq.Region != nil {
-		orderM.Region = *rq.Region
+		templateM.Region = *rq.Region
 	}
-
 	if rq.Providers != nil {
-		orderM.Providers = *rq.Providers
+		templateM.Providers = *rq.Providers
+	}
+	if rq.Provider != nil {
+		templateM.Provider = *rq.Provider
+	}
+	if rq.Brand != nil {
+		templateM.Brand = *rq.Brand
+	}
+	if rq.TokenId != nil {
+		templateM.TokenID = *rq.TokenId
+	}
+	if rq.UserId != nil {
+		templateM.UserID = *rq.UserId
+	}
+	if rq.ExtCode != nil {
+		templateM.ExtCode = *rq.ExtCode
+	}
+	if rq.DemanderId != nil {
+		templateM.DemanderID = *rq.DemanderId
+	}
+	if rq.MarketingProgramId != nil {
+		templateM.MarketingProgramID = *rq.MarketingProgramId
+	}
+	if rq.MessageType != nil {
+		templateM.MessageType = *rq.MessageType
+	}
+	if rq.Status != nil {
+		templateM.Status = *rq.Status
 	}
 
-	if err = t.ds.Templates().Update(ctx, orderM); err != nil {
+	if err := t.ds.Templates().Update(ctx, templateM); err != nil {
+		return fmt.Errorf("template: update %d: %w", id, err)
+	}
+
+	updates := map[string]*string{
+		types.MessageCountForMobilePerDay:   rq.MobileCount,
+		types.TimeIntervalForMobilePerDay:   rq.TimeInterval,
+		types.MessageCountForTemplatePerDay: rq.TemplateCount,
+	}
+	if err := t.upsertConfigurations(ctx, templateM.TemplateCode, updates); err != nil {
 		return err
 	}
 
-	configurationsM := []*model.ConfigurationM{
-		{
-			ConfigKey:    types.MessageCountForMobilePerDay,
-			ConfigValue:  *rq.MobileCount,
-			TemplateCode: *rq.TemplateCode,
-		},
-		{
-			ConfigKey:    types.MessageCountForTemplatePerDay,
-			ConfigValue:  *rq.TemplateCount,
-			TemplateCode: *rq.TemplateCode,
-		},
-		{
-			ConfigKey:    types.TimeIntervalForMobilePerDay,
-			ConfigValue:  *rq.TimeInterval,
-			TemplateCode: *rq.TemplateCode,
-		}}
+	t.invalidate(ctx, templateM.TemplateCode)
+	return nil
+}
 
-	err = t.ds.Configurations().CreateBatch(ctx, configurationsM)
+func (t *templateBiz) upsertConfigurations(ctx context.Context, templateCode string, updates map[string]*string) error {
+	_, existing, err := t.ds.Configurations().List(ctx, templateCode)
 	if err != nil {
-		return err
+		return fmt.Errorf("template: list configurations %q: %w", templateCode, err)
 	}
 
-	return err
+	byKey := make(map[string]*model.ConfigurationM, len(existing))
+	for _, cfg := range existing {
+		byKey[cfg.ConfigKey] = cfg
+	}
+
+	order := int32(0)
+	for key := range updates {
+		order++
+		value := updates[key]
+		if value == nil {
+			continue
+		}
+		if cfg, ok := byKey[key]; ok {
+			cfg.ConfigValue = *value
+			if err := t.ds.Configurations().Update(ctx, cfg); err != nil {
+				return fmt.Errorf("template: update configuration %q: %w", key, err)
+			}
+			continue
+		}
+		cfg := &model.ConfigurationM{
+			ConfigKey:    key,
+			ConfigValue:  *value,
+			TemplateCode: templateCode,
+			Order:        order,
+		}
+		if err := t.ds.Configurations().Create(ctx, cfg); err != nil {
+			return fmt.Errorf("template: create configuration %q: %w", key, err)
+		}
+	}
+	return nil
 }

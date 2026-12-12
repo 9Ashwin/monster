@@ -16,11 +16,15 @@ var _ IOptions = (*MongoOptions)(nil)
 
 // MongoOptions contains options for connecting to a MongoDB server.
 type MongoOptions struct {
-	URL        string        `json:"url" mapstructure:"url"`
-	Database   string        `json:"database" mapstructure:"database"`
-	Collection string        `json:"collection" mapstructure:"collection"`
-	Username   string        `json:"username" mapstructure:"username"`
-	Password   string        `json:"password" mapstructure:"password"`
+	URL        string `json:"url" mapstructure:"url"`
+	Database   string `json:"database" mapstructure:"database"`
+	Collection string `json:"collection" mapstructure:"collection"`
+	Username   string `json:"username" mapstructure:"username"`
+	Password   string `json:"password" mapstructure:"password"`
+	// AuthSource is the database that holds the user. Managed clusters and
+	// the official image keep root users in "admin", not in the application
+	// database, so defaulting to Database breaks authentication.
+	AuthSource string        `json:"auth-source" mapstructure:"auth-source"`
 	Timeout    time.Duration `json:"timeout" mapstructure:"timeout"`
 	TLSOptions *TLSOptions   `json:"tls" mapstructure:"tls"`
 }
@@ -28,6 +32,7 @@ type MongoOptions struct {
 // NewMongoOptions create a `zero` value instance.
 func NewMongoOptions() *MongoOptions {
 	return &MongoOptions{
+		AuthSource: "admin",
 		Timeout:    30 * time.Second,
 		TLSOptions: NewTLSOptions(),
 	}
@@ -66,6 +71,7 @@ func (o *MongoOptions) AddFlags(fs *pflag.FlagSet, prefixes ...string) {
 	fs.StringVar(&o.Collection, "mongo.collection", o.Collection, "The MongoDB collection name.")
 	fs.StringVar(&o.Username, "mongo.username", o.Username, "Username of the MongoDB database (optional).")
 	fs.StringVar(&o.Password, "mongo.password", o.Password, "Password of the MongoDB database (optional).")
+	fs.StringVar(&o.AuthSource, "mongo.auth-source", o.AuthSource, "Database that holds the MongoDB user (default admin).")
 }
 
 // NewClient creates a new MongoDB client based on the provided options.
@@ -77,8 +83,12 @@ func (o *MongoOptions) NewClient() (*mongo.Client, error) {
 	}
 
 	if o.Username != "" || o.Password != "" {
+		authSource := o.AuthSource
+		if authSource == "" {
+			authSource = o.Database
+		}
 		opts.SetAuth(options.Credential{
-			AuthSource: o.Database,
+			AuthSource: authSource,
 			Username:   o.Username,
 			Password:   o.Password,
 		})

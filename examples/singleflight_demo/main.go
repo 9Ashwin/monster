@@ -12,7 +12,7 @@ func main() {
 	for range 5 {
 		wg.Go(func() {
 			v, err, shared := sg.Do("key", func() (any, error) {
-				// 这里是你的耗时操作，比如数据库查询
+				// Your expensive work goes here, such as a database query.
 				fmt.Println("get one")
 				return "value", nil
 			})

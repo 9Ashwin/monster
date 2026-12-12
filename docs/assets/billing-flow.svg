@@ -1,0 +1,71 @@
+<svg viewBox="0 0 900 420" width="900" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; fill: #1e293b; }
+    .title { font-size: 16px; font-weight: 600; }
+    .h { font-size: 12px; font-weight: 600; }
+    .sub { font-size: 10px; fill: #64748b; }
+    .note { font-size: 10px; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#22c55e"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#a855f7"/>
+    </marker>
+  </defs>
+
+  <text x="450" y="32" class="title" text-anchor="middle">From delivery report to billing report</text>
+
+  <!-- Row 1 -->
+  <rect x="60" y="90" width="180" height="64" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="150" y="114" class="h" fill="#1e40af" text-anchor="middle">Provider callback</text>
+  <text x="150" y="132" class="sub" text-anchor="middle">POST /v1/message/report</text>
+
+  <rect x="300" y="90" width="180" height="64" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="390" y="114" class="h" fill="#b45309" text-anchor="middle">sms_history</text>
+  <text x="390" y="132" class="sub" text-anchor="middle">status, parts, dimensions</text>
+
+  <rect x="540" y="90" width="160" height="64" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="620" y="114" class="h" fill="#166534" text-anchor="middle">sms_report_detail</text>
+  <text x="620" y="132" class="sub" text-anchor="middle">per day and dimension</text>
+
+  <rect x="740" y="90" width="140" height="64" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="810" y="114" class="h" fill="#166534" text-anchor="middle">sms_report</text>
+  <text x="810" y="132" class="sub" text-anchor="middle">monthly roll-up</text>
+
+  <!-- Row 2 -->
+  <rect x="540" y="210" width="160" height="64" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="620" y="234" class="h" fill="#6b21a8" text-anchor="middle">demander and price</text>
+  <text x="620" y="252" class="sub" text-anchor="middle">IO, fiscal year, unit price</text>
+
+  <rect x="740" y="210" width="140" height="64" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="810" y="234" class="h" fill="#166534" text-anchor="middle">Billing API</text>
+  <text x="810" y="252" class="sub" text-anchor="middle">report and detail</text>
+
+  <!-- Arrows -->
+  <path d="M245,122 L289,122" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="267" y="112" class="note" text-anchor="middle">normalize</text>
+
+  <path d="M485,122 L529,122" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="507" y="112" class="note" text-anchor="middle">group</text>
+
+  <path d="M705,122 L729,122" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <text x="717" y="112" class="note" text-anchor="middle">sum</text>
+
+  <path d="M620,205 L620,165" fill="none" stroke="#a855f7" stroke-width="1.5" marker-end="url(#arrow-purple)"/>
+  <text x="632" y="188" class="note">lookup</text>
+
+  <path d="M810,159 L810,199" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <text x="822" y="182" class="note">query</text>
+
+  <text x="60" y="330" class="note">Reach statuses default to DELIVRD, DELIVERED and 1000; cost = billable parts x unit price.</text>
+  <text x="60" y="348" class="note">Rebuild is idempotent: clear the day, re-aggregate from history, then roll up the month.</text>
+  <text x="60" y="366" class="note">History is the source of truth; every report row can be rebuilt from it.</text>
+</svg>

@@ -1,147 +1,124 @@
 # Monster
 
-Monster is a multi-service SMS platform built for learning and for production
-shape: users register and log in, create templates with rate-limit policies, and
-send notification or verification messages through pluggable providers.
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-The project deliberately keeps the full operational surface: HTTP and gRPC,
-MySQL, Redis, Kafka, MongoDB, JWT, Casbin, idempotent consumption, rate limiting,
-tracing, metrics, structured logging and generated protobuf code.
+Monster is a small, production-shaped SMS platform for learning backend
+engineering. Four Go services share one MySQL database, Redis, Kafka and
+MongoDB, and the whole stack starts with one command.
 
-![architecture](docs/high_level.png)
+It is meant to be **read and changed**, not deployed as a SaaS.
 
-## Services
+![Container architecture](docs/assets/architecture.svg)
 
-| Service | Responsibility |
-| --- | --- |
-| `monster-usercenter` | Registration, login, JWT issuing and verification, Casbin policies |
-| `monster-sms` | Templates, rate limits, verification codes, provider dispatch |
-| `monster-pump` | Kafka to MongoDB ETL for analytics events |
-| `monster-nightwatch` | Distributed async tasks (history cleanup, user state) |
+## What you can learn here
 
-A send request travels: HTTP controller → service → biz → rate-limit checker →
-Kafka → consumer → idempotency check → provider (retry + circuit breaker) →
-`sms_history`.
+- How an HTTP request becomes a queued job, and why the two halves have
+  different failure modes.
+- Atomic rate limiting with one Redis Lua script.
+- Idempotent consumers with a single-use token lifecycle.
+- Provider adapters with retry, backoff and a circuit breaker.
+- Cache-aside reads with explicit invalidation.
+- W3C trace propagation across HTTP, Kafka and a consumer.
+- Daily and monthly billing aggregates derived from an audit table.
+- Docker Compose and a Helm chart for the same topology.
 
 ## Quick start
 
-Everything runs with Docker:
-
 ```bash
+cp .env.example .env      # change the development credentials
 docker compose up --build -d
-# usercenter  http://localhost:9090
-# sms         http://localhost:9093
-# Jaeger UI   http://localhost:16686
-# Prometheus  http://localhost:9091
-# Grafana     http://localhost:3000  (admin/admin)
 ```
 
-The database is initialized from `configs/monster.sql` and `configs/seed.sql`;
-the seed template `100001` uses the `dummy` provider, so the send path works
-without vendor credentials.
+| Service | Address |
+| --- | --- |
+| usercenter | http://localhost:9090 |
+| sms | http://localhost:9093 |
+| Jaeger | http://localhost:16686 |
+| Prometheus | http://localhost:9091 |
+| Grafana | http://localhost:3000 |
 
-Run locally instead:
-
-```bash
-mysql -uroot -p monster < configs/monster.sql
-mysql -uroot -p monster < configs/seed.sql
-make build
-./bin/monster-usercenter -c configs/appconfig/monster-usercenter.config.tmpl.yaml
-./bin/monster-sms -c configs/appconfig/monster-sms.config.tmpl.yaml
-```
-
-`MONSTER_JWT_KEY` overrides the JWT signing key; the value in the config
-template is for local development only.
-
-## API sketch
+The database is initialized from `configs/monster.sql` and `configs/seed.sql`.
+The seeded template `100001` uses the `dummy` provider, so the send path works
+without vendor credentials:
 
 ```bash
-# Register
-curl -X POST localhost:9090/v1/user -H 'Content-Type: application/json' \
-  -d '{"username":"alice","password":"secret123","nickname":"Alice",
-       "email":"alice@example.com","phone":"13800138000"}'
-
-# Login
-TOKEN=$(curl -s -X POST localhost:9090/login -H 'Content-Type: application/json' \
-  -d '{"username":"alice","password":"secret123"}' | jq -r .token)
-
-# Send a verification message (template 100001 is seeded)
-curl -X POST localhost:9093/v1/message/send -H 'Content-Type: application/json' \
+curl -s localhost:9093/v1/message/send -H 'Content-Type: application/json' \
   -d '{"templateCode":"100001","mobile":"13800138000","brand":"Monster"}'
-
-# Verify the code
-curl -X POST localhost:9093/v1/message/verify -H 'Content-Type: application/json' \
-  -d '{"templateCode":"100001","mobile":"13800138000","code":"123456"}'
 ```
 
-Template management endpoints under `/v1/template` require
-`Authorization: Bearer <token>`; the SMS service verifies the token through the
-user center gRPC API.
+## Guided tour
 
-## Observability
+The docs are a sequence, not a reference dump:
 
-- **Tracing**: OTLP/gRPC export (Jaeger in compose). HTTP, gRPC and Kafka
-  producer/consumer spans share one trace; trace context travels in W3C
-  `traceparent` headers. `OTEL_EXPORTER_OTLP_ENDPOINT=stdout` prints spans as
-  JSON for local debugging.
-- **Metrics** (`/metrics`, Prometheus):
-  `monster_http_requests_total`, `monster_http_request_duration_seconds`,
-  `monster_sms_requests_total`, `monster_rate_limit_rejected_total`,
-  `monster_provider_requests_total`,
-  `monster_provider_request_duration_seconds`,
-  `monster_consumer_messages_total`, plus Go runtime metrics.
-- **Health**: `/healthz` (liveness) and `/readyz` (MySQL and Redis probes).
-- **Grafana**: `configs/grafana/dashboards/monster.json` is provisioned
-  automatically (request rate, p95 latency, SMS results, rate-limit rejections,
-  provider latency, consumer outcomes).
+1. [Architecture](docs/architecture.md) — services and storage.
+2. [Send flow](docs/send-flow.md) — one request, end to end.
+3. [Data model](docs/data-model.md) — tables and invariants.
+4. [Billing and scenes](docs/billing.md) — ext codes, reports, cost.
+5. [Deployment](docs/deployment.md) — Compose and Kubernetes.
+6. [Security and privacy](docs/security.md) — masking and secrets.
 
-## Engineering
+Start at [docs/README.md](docs/README.md) for a suggested learning path.
+
+## Development
 
 ```bash
-make check             # gofmt + go vet + go test -race
+make check             # gofmt, sanitization gate, go vet, go test -race
 make lint              # golangci-lint
-make test-integration  # real MySQL/Redis via testcontainers (separate module)
+make test-integration  # MySQL/Redis via testcontainers (integration tag)
 make bench             # micro-benchmarks
 make proto             # buf lint + buf generate
-make proto-check       # generated protobuf is up to date
-make build             # all four services into ./bin
-./bin/loadtest ...     # go run ./cmd/loadtest -h
+make helm-sync         # mirror SQL and dashboards into the chart
+make helm-lint         # validate the chart
 ```
 
-Protobuf sources live in `api/proto` and are generated with
-[buf](https://buf.build); standard `.proto` files are pulled from the Buf Schema
-Registry instead of being vendored. Logging uses the standard library's
-`log/slog` through `pkg/log`.
+Tests live next to the code. Tests that need Docker carry
+`//go:build integration` and run only through `make test-integration`.
 
-## Reliability
+## Deployment
 
-- **Provider retry and circuit breaker**: every provider call retries once with
-  backoff; five consecutive failures open the circuit for 30 seconds, so a dead
-  vendor stops consuming consumer capacity instead of timing out every message.
-- **Idempotent consumers**: a token is issued before enqueue and consumed
-  atomically on delivery; failed attempts release it so a retry can proceed.
-  Duplicates are acknowledged and counted separately.
-- **Single history owner**: providers are pure I/O; consumers persist exactly one
-  `sms_history` row per attempt.
-- **Rate limits are data**: rules are rows attached to a template. The interval
-  check is one Redis Lua script, so concurrent requests cannot both pass and
-  rejected requests do not move the window.
-- **Passwords are hashed once** with bcrypt; **JWT is configured, not
-  hard-coded** (explicit key, lifetime, HS256, `exp` required).
+- **Local:** `make up`, `make ps`, `make down`.
+- **Kubernetes:** `helm install monster ./helm -n monster --create-namespace`.
 
-## Measured baseline
+See [docs/deployment.md](docs/deployment.md) and
+[helm/README.md](helm/README.md).
 
-Apple Silicon, Go 1.27 (`make bench`):
+## Security and open source
 
-| Benchmark | Result |
-| --- | --- |
-| `CheckRules` (3 rules) | 154 ns/op, 3 allocs |
-| `Token.Sign` | 1.77 µs/op, 48 allocs |
-| `Token.Parse` | 2.17 µs/op, 50 allocs |
-| `id.RandomNumeric(6)` (crypto/rand) | 662 ns/op, 19 allocs |
+The repository is sanitized for publication: internal company names, an
+internal Git host, the internal Redis namespace and the original gateway
+identifier are removed, and `make sanitize` fails if they return.
 
-End-to-end login (`loadtest`, 2000 requests, concurrency 32, bcrypt + MySQL +
-JWT): **148 req/s**, p50 207 ms, p95 295 ms, p99 404 ms, 0 errors.
+Runtime masking is part of the product:
+
+- `pkg/log` masks credentials, phone numbers and verification codes in logs,
+  including numbers inside SQL statements and error text.
+- `GET /v1/message/history` masks mobile numbers and code content by default;
+  `reveal=true` only works when `historyReveal: true` is configured.
+- Credentials in the repository are development placeholders. Inject real ones
+  through `.env` or a Kubernetes Secret.
+
+See [docs/security.md](docs/security.md) and [SECURITY.md](SECURITY.md).
+
+## Project layout
+
+```
+cmd/                 process entry points
+internal/usercenter  users, JWT, Casbin
+internal/sms         templates, scenes, limits, providers, billing
+internal/pump        Kafka to MongoDB ETL
+internal/nightwatch  scheduled cleanup
+pkg/                 reusable packages (log, token, idempotent, observability)
+configs/             schema, seed data, service config
+docs/                guided tour and diagrams
+helm/                Kubernetes chart
+```
+
+## Scope
+
+Monster is not a commercial SMS SaaS. It has no tenant isolation, quota
+billing, template review workflow, vendor account rotation, or 24x7 operations
+story. Those are intentional omissions; the code is shaped so they can be
+added one at a time.
 
 ## License
 

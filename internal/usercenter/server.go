@@ -40,7 +40,7 @@ func NewHTTPServer(
 	g *gin.Engine,
 ) (*HTTPServer, error) {
 
-	// 创建 HTTP Server 实例
+	// Create the HTTP server instance.
 	httpsrv := &http.Server{Addr: httpOptions.Addr, Handler: g}
 	var tlsConfig *tls.Config
 	var err error

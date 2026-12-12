@@ -9,7 +9,7 @@ import (
 	"github.com/ashwinyue/monster/internal/usercenter/model"
 )
 
-// 定义全局上下文中的键.
+// Keys used in the global context.
 type (
 	transCtx     struct{}
 	noTransCtx   struct{}

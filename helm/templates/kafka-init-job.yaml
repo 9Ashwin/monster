@@ -1,0 +1,36 @@
+{{- if .Values.kafka.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "monster.fullname" . }}-kafka-init
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "kafka-init" "context" .) | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "kafka-init" "context" .) | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      containers:
+        - name: kafka-init
+          image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ include "monster.kafka.host" . }}:{{ .Values.kafka.service.port }} --list >/dev/null 2>&1; do
+                sleep 3
+              done
+              for topic in q_sms_common q_sms_verify q_sms_uplink q_monitor; do
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ include "monster.kafka.host" . }}:{{ .Values.kafka.service.port }} \
+                  --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
+              done
+{{- end }}

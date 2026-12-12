@@ -7,6 +7,7 @@ import (
 	dysmsapi "github.com/alibabacloud-go/dysmsapi-20170525/v2/client"
 	"github.com/alibabacloud-go/tea/tea"
 	"github.com/ashwinyue/monster/internal/sms/types"
+	"github.com/ashwinyue/monster/pkg/desensitize"
 	"github.com/ashwinyue/monster/pkg/log"
 	ailiyunoptions "github.com/ashwinyue/monster/pkg/sdk/ailiyun"
 )
@@ -36,7 +37,7 @@ func (p *AILIYUNProvider) Type() types.ProviderType {
 // Send sends an SMS through Aliyun. It is pure I/O: history recording is owned
 // by the consumer so a send attempt is recorded exactly once.
 func (p *AILIYUNProvider) Send(ctx context.Context, rq *types.TemplateMsgRequest) (TemplateMsgResponse, error) {
-	log.C(ctx).Infof("Sending SMS via AILIYUN to %s", maskPhone(rq.PhoneNumber))
+	log.C(ctx).Infof("Sending SMS via AILIYUN to %s", desensitize.Phone(rq.PhoneNumber))
 
 	sendReq := &dysmsapi.SendSmsRequest{
 		PhoneNumbers:  new(rq.PhoneNumber),
@@ -62,11 +63,4 @@ func (p *AILIYUNProvider) Send(ctx context.Context, rq *types.TemplateMsgRequest
 		BizId:     tea.StringValue(sendResp.Body.BizId),
 		RequestId: tea.StringValue(sendResp.Body.RequestId),
 	}, nil
-}
-
-func maskPhone(phone string) string {
-	if len(phone) < 8 {
-		return phone
-	}
-	return phone[:3] + "****" + phone[7:]
 }

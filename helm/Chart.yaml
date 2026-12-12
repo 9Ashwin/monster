@@ -1,0 +1,17 @@
+apiVersion: v2
+name: monster
+description: |
+  Monster is a multi-service SMS platform: user center, SMS gateway, Kafka
+  consumers and an async task runner, with MySQL, Redis, Kafka, MongoDB and
+  optional Jaeger/Prometheus/Grafana.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+keywords:
+  - sms
+  - gateway
+  - kafka
+  - observability
+maintainers:
+  - name: Monster contributors

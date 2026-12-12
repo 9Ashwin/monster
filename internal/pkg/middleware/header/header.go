@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// NoCache 是一个 Gin 中间件，用来禁止客户端缓存 HTTP 请求的返回结果.
+// NoCache is a Gin middleware that stops clients from caching HTTP responses.
 func NoCache(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate, value")
 	c.Header("Expires", "Thu, 01 Jan 1970 00:00:00 GMT")
@@ -15,7 +15,7 @@ func NoCache(c *gin.Context) {
 	c.Next()
 }
 
-// Cors 是一个 Gin 中间件，用来设置 options 请求的返回头，然后退出中间件链，并结束请求(浏览器跨域设置).
+// Cors is a Gin middleware that answers preflight requests with CORS headers and ends the chain.
 func Cors(c *gin.Context) {
 	if c.Request.Method != http.MethodOptions {
 		c.Next()
@@ -29,7 +29,7 @@ func Cors(c *gin.Context) {
 	}
 }
 
-// Secure 是一个 Gin 中间件，用来添加一些安全和资源访问相关的 HTTP 头.
+// Secure is a Gin middleware that adds security and resource-access HTTP headers.
 func Secure(c *gin.Context) {
 	c.Header("Access-Control-Allow-Origin", "*")
 	c.Header("X-Frame-Options", "DENY")

@@ -16,10 +16,12 @@ type historiesCleanWatcher struct {
 	store store.Interface
 }
 
-// todo 这里可以放到具体项目里，然后all导入具体项目的包
-// 但是这样会导致实现接口的项目没有统一管理，也没有可以查看配置的地方，可能有问题
+// TODO: this could live in each project and import every implementation,
+// but then interface implementations have no central management or config view, which is risky.
 
-// 如何都放在定时任务的项目，则会导致多人开发同一个系统，并且需要引用其他项目的代码，只有存储层是不够的，可能会导致业务逻辑重复，或者还需要引入Redis，grpc等配置
+// Keeping everything in the scheduler project forces several people to share one system and
+// import other projects' code; a storage layer alone is not enough and leads to duplicated business
+// logic plus extra Redis/gRPC configuration.
 
 func (w *historiesCleanWatcher) Spec() string {
 	return watcher.EveryDay

@@ -16,7 +16,7 @@ func NewOrgCache(redisClient *redis.Client) *OrgCache {
 	}
 }
 
-// TODO: 这里只是一个例子
+// TODO: this is only an example.
 func (c *OrgCache) SetOrg(orgId int64, orgName string) error {
 	return c.redisClient.Set(context.Background(), c.buildKey(orgName), orgId, 0).Err()
 }

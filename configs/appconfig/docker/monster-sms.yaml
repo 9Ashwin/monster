@@ -47,3 +47,7 @@ log:
   disable-caller: false
   disable-stacktrace: false
   output-paths: stdout
+
+# Expose unmasked mobile numbers and content in GET /v1/message/history.
+# Keep this false in shared environments.
+historyReveal: false

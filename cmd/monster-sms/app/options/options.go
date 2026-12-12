@@ -4,6 +4,7 @@ package options
 import (
 	"github.com/ashwinyue/monster/internal/pkg/feature"
 	"github.com/ashwinyue/monster/internal/sms"
+	"github.com/ashwinyue/monster/internal/sms/billing"
 	"github.com/ashwinyue/monster/pkg/sdk/ailiyun"
 	utilerrors "k8s.io/apimachinery/pkg/util/errors"
 	cliflag "k8s.io/component-base/cli/flag"
@@ -35,7 +36,9 @@ type Options struct {
 	MonitorKafkaOptions *genericoptions.KafkaOptions `json:"monitorKafka" mapstructure:"monitorKafka"`
 	Log                 *log.Options                 `json:"log" mapstructure:"log"`
 	AliyunSmsOptions    *ailiyun.SmsOptions          `json:"ailiyun" mapstructure:"ailiyun"`
+	BillingOptions      *billing.Options             `json:"billing" mapstructure:"billing"`
 	UserCenterAddr      string                       `json:"userCenterAddr" mapstructure:"userCenterAddr"`
+	HistoryReveal       bool                         `json:"historyReveal" mapstructure:"historyReveal"`
 }
 
 // NewOptions returns initialized Options.
@@ -52,6 +55,7 @@ func NewOptions() *Options {
 		MonitorKafkaOptions: genericoptions.NewKafkaOptions(),
 		Log:                 log.NewOptions(),
 		AliyunSmsOptions:    &ailiyun.NewOptions().SmsOptions,
+		BillingOptions:      billingOptions(),
 		UserCenterAddr:      "127.0.0.1:3380",
 	}
 
@@ -114,6 +118,8 @@ func (o *Options) ApplyTo(c *sms.Config) error {
 	c.UplinkMessageKqOptions = o.UplinkKafkaOptions
 	c.MonitorKafkaOptions = o.MonitorKafkaOptions
 	c.AiliyunSmsOptions = o.AliyunSmsOptions
+	c.BillingOptions = o.BillingOptions
+	c.HistoryReveal = o.HistoryReveal
 	c.UserCenterAddr = o.UserCenterAddr
 	return nil
 }
@@ -127,4 +133,9 @@ func (o *Options) Config() (*sms.Config, error) {
 	}
 
 	return c, nil
+}
+
+func billingOptions() *billing.Options {
+	opts := billing.DefaultOptions()
+	return &opts
 }

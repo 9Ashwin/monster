@@ -1,0 +1,130 @@
+{{- if .Values.kafka.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" . }}-kafka
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "kafka" "context" .) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" "kafka" "context" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "kafka" "context" .) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" . }}
+      {{- with .Values.global.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: kafka
+          image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: kafka
+              containerPort: 9092
+            - name: controller
+              containerPort: 9093
+          env:
+            - name: KAFKA_NODE_ID
+              value: "1"
+            - name: KAFKA_PROCESS_ROLES
+              value: "broker,controller"
+            - name: KAFKA_LISTENERS
+              value: "PLAINTEXT://:9092,CONTROLLER://:9093"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://{{ include "monster.kafka.host" . }}:9092"
+            - name: KAFKA_CONTROLLER_LISTENER_NAMES
+              value: "CONTROLLER"
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+              value: "1@127.0.0.1:9093"
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "true"
+            - name: KAFKA_LOG_DIRS
+              value: "/var/lib/kafka/data"
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --list >/dev/null 2>&1
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --list >/dev/null 2>&1
+            initialDelaySeconds: 45
+            periodSeconds: 20
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+          resources:
+            {{- toYaml .Values.kafka.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.kafka.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "monster.fullname" . }}-kafka-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if .Values.kafka.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "monster.fullname" . }}-kafka-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "kafka" "context" .) | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if or .Values.kafka.persistence.storageClass .Values.global.storageClass }}
+  {{- $class := .Values.kafka.persistence.storageClass | default .Values.global.storageClass }}
+  {{- if eq $class "-" }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ $class | quote }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.kafka.persistence.size }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.kafka.host" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "kafka" "context" .) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" "kafka" "context" .) | nindent 4 }}
+  ports:
+    - name: kafka
+      port: {{ .Values.kafka.service.port }}
+      targetPort: kafka
+{{- end }}

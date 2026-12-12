@@ -251,9 +251,9 @@ func (a *App) runCommand(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// 初始化日志
+	// Initialize logging.
 	log.Init(logOptions())
-	defer log.Sync() // Sync 将缓存中的日志刷新到磁盘文件中
+	defer log.Sync() // Sync flushes buffered logs to disk.
 
 	if !a.silence {
 		log.Infow("Starting application", "name", a.name, "version", version.Get().ToJSON())
@@ -291,8 +291,8 @@ func formatBaseName(name string) string {
 	return name
 }
 
-// logOptions 从 viper 中读取日志配置，构建 `*log.Options` 并返回.
-// 注意：`viper.Get<Type>()` 中 key 的名字需要使用 `.` 分割，以跟 YAML 中保持相同的缩进.
+// logOptions reads log configuration from viper and returns *log.Options.
+// Note: keys passed to `viper.Get<Type>()` must be dot-separated to match the YAML nesting.
 func logOptions() *log.Options {
 	return &log.Options{
 		DisableCaller:     viper.GetBool("log.disable-caller"),

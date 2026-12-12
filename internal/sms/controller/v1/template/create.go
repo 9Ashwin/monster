@@ -1,24 +1,25 @@
 package template
 
 import (
-	"github.com/ashwinyue/monster/internal/pkg/core"
-	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
 	"github.com/gin-gonic/gin"
-	// custom gin validators.
-	_ "github.com/ashwinyue/monster/pkg/validator"
+
+	"github.com/ashwinyue/monster/internal/pkg/core"
+	"github.com/ashwinyue/monster/internal/pkg/errno"
+	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
 )
 
+// Create creates a template.
 func (b *Controller) Create(c *gin.Context) {
 	var r v1.CreateTemplateRequest
 	if err := c.ShouldBindJSON(&r); err != nil {
-		core.WriteResponse(c, err, nil)
+		core.WriteResponse(c, errno.ErrBind, nil)
 		return
 	}
 
-	order, err := b.svc.CreateTemplate(c, &r)
+	reply, err := b.svc.CreateTemplate(c, &r)
 	if err != nil {
 		core.WriteResponse(c, err, nil)
+		return
 	}
-	core.WriteResponse(c, nil, order)
-
+	core.WriteResponse(c, nil, reply)
 }

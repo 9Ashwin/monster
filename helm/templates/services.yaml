@@ -1,0 +1,131 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" $ }}-{{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" $name "context" $) | nindent 4 }}
+spec:
+  replicas: {{ $svc.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" $name "context" $) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" $name "context" $) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" $ | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" $ }}
+      {{- with $.Values.global.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "monster.image" (dict "name" $name "context" $) }}
+          imagePullPolicy: {{ (index $.Values.images $name).pullPolicy }}
+          {{- with $.Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          args:
+            - -c
+            - /config/{{ $svc.config }}
+          env:
+            - name: MONSTER_ENV
+              value: kubernetes
+            {{- if $.Values.jaeger.enabled }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ include "monster.jaeger.host" $ }}:{{ $.Values.jaeger.service.otlpGrpcPort }}
+            {{- end }}
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" $ }}
+                  key: MYSQL_PASSWORD
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" $ }}
+                  key: REDIS_PASSWORD
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" $ }}
+                  key: MONGO_PASSWORD
+            - name: JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" $ }}
+                  key: JWT_KEY
+          {{- if or $svc.httpPort $svc.grpcPort }}
+          ports:
+            {{- if $svc.httpPort }}
+            - name: http
+              containerPort: {{ $svc.httpPort }}
+            {{- end }}
+            {{- if $svc.grpcPort }}
+            - name: grpc
+              containerPort: {{ $svc.grpcPort }}
+            {{- end }}
+          {{- end }}
+          {{- with $svc.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $svc.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            {{- toYaml ($svc.resources | default dict) | nindent 12 }}
+      volumes:
+        - name: config
+          secret:
+            secretName: {{ include "monster.configSecretName" $ }}
+      {{- with $svc.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if or $svc.httpPort $svc.grpcPort }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.fullname" $ }}-{{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" $name "context" $) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" $name "context" $) | nindent 4 }}
+  ports:
+    {{- if $svc.httpPort }}
+    - name: http
+      port: {{ $svc.httpPort }}
+      targetPort: http
+    {{- end }}
+    {{- if $svc.grpcPort }}
+    - name: grpc
+      port: {{ $svc.grpcPort }}
+      targetPort: grpc
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

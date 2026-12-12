@@ -21,7 +21,7 @@ internal/pkg             shared internal adapters (clients, errno, middleware)
 pkg                      reusable packages (log, observability, token, idempotent)
 api/proto                protobuf sources, generated with buf into pkg/api
 configs/appconfig        service config templates (+ docker/ overrides)
-test/integration         separate Go module: testcontainers-backed tests
+*_integration_test.go    testcontainers-backed tests, gated by the integration tag
 docker-compose.yml       full stack: MySQL, Redis, Kafka, Mongo, Jaeger, monitoring
 ```
 
@@ -60,7 +60,7 @@ consumer -> idempotency -> provider factory -> sms_history
 ```bash
 make check             # gofmt, go vet, go test -race
 make lint              # golangci-lint (see .golangci.yml)
-make test-integration  # testcontainers MySQL/Redis (separate module)
+make test-integration  # testcontainers MySQL/Redis (integration build tag)
 make bench             # micro-benchmarks
 make proto             # buf lint + buf generate
 make proto-check       # fail when generated code is stale

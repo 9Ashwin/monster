@@ -5,3 +5,6 @@ bin
 **/*_test.go
 docs
 examples
+.env
+.env.local
+helm

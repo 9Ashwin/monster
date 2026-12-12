@@ -1,0 +1,266 @@
+{{- if .Values.jaeger.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" . }}-jaeger
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "jaeger" "context" .) | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" "jaeger" "context" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "jaeger" "context" .) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" . }}
+      {{- with .Values.global.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: jaeger
+          image: "{{ .Values.jaeger.image.repository }}:{{ .Values.jaeger.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: COLLECTOR_OTLP_ENABLED
+              value: "true"
+          ports:
+            - name: ui
+              containerPort: 16686
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: otlp-http
+              containerPort: 4318
+          readinessProbe:
+            httpGet:
+              path: /
+              port: ui
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.jaeger.host" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "jaeger" "context" .) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" "jaeger" "context" .) | nindent 4 }}
+  ports:
+    - name: ui
+      port: {{ .Values.jaeger.service.uiPort }}
+      targetPort: ui
+    - name: otlp-grpc
+      port: {{ .Values.jaeger.service.otlpGrpcPort }}
+      targetPort: otlp-grpc
+    - name: otlp-http
+      port: {{ .Values.jaeger.service.otlpHTTPPort }}
+      targetPort: otlp-http
+{{- end }}
+{{- if .Values.prometheus.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "monster.fullname" . }}-prometheus
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "prometheus" "context" .) | nindent 4 }}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+    scrape_configs:
+      - job_name: monster-usercenter
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["{{ include "monster.usercenter.host" . }}:{{ .Values.services.usercenter.httpPort }}"]
+      - job_name: monster-sms
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["{{ include "monster.sms.host" . }}:{{ .Values.services.sms.httpPort }}"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" . }}-prometheus
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "prometheus" "context" .) | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" "prometheus" "context" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "prometheus" "context" .) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" . }}
+      containers:
+        - name: prometheus
+          image: "{{ .Values.prometheus.image.repository }}:{{ .Values.prometheus.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 9090
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "monster.fullname" . }}-prometheus
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.fullname" . }}-prometheus
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "prometheus" "context" .) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" "prometheus" "context" .) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.prometheus.service.port }}
+      targetPort: http
+{{- end }}
+{{- if .Values.grafana.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "monster.fullname" . }}-grafana-provisioning
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "grafana" "context" .) | nindent 4 }}
+data:
+  datasources.yml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://{{ include "monster.fullname" . }}-prometheus:{{ .Values.prometheus.service.port }}
+        isDefault: true
+  dashboards.yml: |
+    apiVersion: 1
+    providers:
+      - name: monster
+        orgId: 1
+        folder: Monster
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "monster.fullname" . }}-grafana-dashboards
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "grafana" "context" .) | nindent 4 }}
+data:
+  monster.json: |
+    {{- .Files.Get "files/grafana/monster.json" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" . }}-grafana
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "grafana" "context" .) | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" "grafana" "context" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "grafana" "context" .) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" . }}
+      containers:
+        - name: grafana
+          image: "{{ .Values.grafana.image.repository }}:{{ .Values.grafana.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" . }}
+                  key: GRAFANA_PASSWORD
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+      volumes:
+        - name: provisioning
+          configMap:
+            name: {{ include "monster.fullname" . }}-grafana-provisioning
+            items:
+              - key: datasources.yml
+                path: datasources/datasources.yml
+              - key: dashboards.yml
+                path: dashboards/dashboards.yml
+        - name: dashboards
+          configMap:
+            name: {{ include "monster.fullname" . }}-grafana-dashboards
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.fullname" . }}-grafana
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "grafana" "context" .) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" "grafana" "context" .) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.grafana.service.port }}
+      targetPort: http
+{{- end }}

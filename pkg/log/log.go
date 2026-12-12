@@ -90,6 +90,9 @@ func NewLogger(opts *Options) Logger {
 		handler = slog.NewTextHandler(out, handlerOpts)
 	}
 
+	// Mask credentials, phone numbers and verification codes on every record.
+	handler = redactHandler{Handler: handler}
+
 	return &slogLogger{l: slog.New(handler), opts: opts}
 }
 

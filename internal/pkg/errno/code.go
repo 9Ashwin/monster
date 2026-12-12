@@ -50,4 +50,12 @@ var (
 	ErrUserNotFound      = &Errno{HTTP: 400, Code: "FailedOperation.UserNotFound", Message: "User not found."}
 	ErrPasswordIncorrect = &Errno{HTTP: 401, Code: "AuthFailure.PasswordIncorrect", Message: "Username or password is invalid."}
 	ErrDatabaseOperation = &Errno{HTTP: 500, Code: "InternalError.Database", Message: "Database operation failed."}
+
+	ErrSceneNotFound      = &Errno{HTTP: 404, Code: "ResourceNotFound.SceneNotFound", Message: "Scene not found."}
+	ErrSceneAlreadyExist  = &Errno{HTTP: 400, Code: "FailedOperation.SceneAlreadyExist", Message: "Scene already exists."}
+	ErrExtCodeInvalid     = &Errno{HTTP: 400, Code: "InvalidParameter.ExtCode", Message: "Ext code is outside the allowed range."}
+	ErrExtCodeExhausted   = &Errno{HTTP: 500, Code: "InternalError.ExtCodeExhausted", Message: "No ext code is available."}
+	ErrDemanderNotFound   = &Errno{HTTP: 404, Code: "ResourceNotFound.DemanderNotFound", Message: "Demander not found."}
+	ErrDemanderIOExists   = &Errno{HTTP: 400, Code: "FailedOperation.DemanderIOExists", Message: "The IO already exists."}
+	ErrMessageReportEmpty = &Errno{HTTP: 400, Code: "InvalidParameter.ReportEmpty", Message: "The report list is empty."}
 )

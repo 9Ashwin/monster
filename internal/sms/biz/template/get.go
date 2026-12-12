@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jinzhu/copier"
 	"gorm.io/gorm"
 
 	"github.com/ashwinyue/monster/internal/pkg/errno"
@@ -23,20 +22,13 @@ func (t *templateBiz) Get(ctx context.Context, id int64) (*v1.TemplateReply, err
 		return nil, fmt.Errorf("template: fetch %d: %w", id, err)
 	}
 
-	var reply v1.TemplateReply
-	if err := copier.Copy(&reply, templateM); err != nil {
-		return nil, fmt.Errorf("template: copy %d: %w", id, err)
-	}
-	reply.CreatedAt = templateM.CreatedAt.Format("2006-01-02 15:04:05")
-	reply.UpdatedAt = templateM.UpdatedAt.Format("2006-01-02 15:04:05")
+	reply := toTemplateReply(templateM)
 
 	_, cfgList, err := t.ds.Configurations().List(ctx, templateM.TemplateCode)
 	if err != nil {
 		return nil, fmt.Errorf("template: list configuration %q: %w", templateM.TemplateCode, err)
 	}
 
-	// Each rule maps to its own field; the previous fallthrough chain shifted
-	// every value one slot to the right.
 	for _, cfg := range cfgList {
 		switch cfg.ConfigKey {
 		case types.TimeIntervalForMobilePerDay:
@@ -48,5 +40,5 @@ func (t *templateBiz) Get(ctx context.Context, id int64) (*v1.TemplateReply, err
 		}
 	}
 
-	return &reply, nil
+	return reply, nil
 }

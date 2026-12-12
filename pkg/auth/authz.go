@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	// casbin 访问控制模型.
+	// casbin access-control model.
 	aclModel = `[request_definition]
 r = sub, obj, act
 
@@ -24,12 +24,12 @@ e = some(where (p.eft == allow))
 m = r.sub == p.sub && keyMatch(r.obj, p.obj) && regexMatch(r.act, p.act)`
 )
 
-// Authz 定义了一个授权器，提供授权功能.
+// Authz is an authorizer that decides access.
 type Authz struct {
 	*casbin.SyncedEnforcer
 }
 
-// NewAuthz 创建一个使用 casbin 完成授权的授权器.
+// NewAuthz creates an authorizer backed by casbin.
 func NewAuthz(db *gorm.DB) (*Authz, error) {
 	// Initialize a Gorm adapter and use it in a Casbin enforcer
 	adapter, err := adapter.NewAdapterByDB(db)
@@ -56,7 +56,7 @@ func NewAuthz(db *gorm.DB) (*Authz, error) {
 	return a, nil
 }
 
-// Authorize 用来进行授权.
+// Authorize checks whether the request is allowed.
 func (a *Authz) Authorize(sub, obj, act string) (bool, error) {
 	return a.Enforce(sub, obj, act)
 }

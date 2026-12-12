@@ -69,3 +69,6 @@ coverage.out
 
 **/.idea
 .DS_Store
+# Local environment (never commit real credentials)
+.env
+.env.local

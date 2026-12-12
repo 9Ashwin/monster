@@ -11,7 +11,7 @@ ifeq ($(shell test -S $(ORBSTACK_SOCK) && echo yes),yes)
 TESTCONTAINERS_ENV := DOCKER_HOST=unix://$(ORBSTACK_SOCK) TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 endif
 
-.PHONY: all build test test-integration bench vet fmt fmt-check lint proto proto-check tidy check check-full clean
+.PHONY: all build test test-integration bench vet fmt fmt-check lint proto proto-check tidy check check-full clean sanitize up down ps logs helm-lint k8s-template
 
 all: check build
 
@@ -27,7 +27,7 @@ test:
 
 ## test-integration: run tests that need Docker (MySQL/Redis via testcontainers)
 test-integration:
-	cd test/integration && $(TESTCONTAINERS_ENV) $(GO) test -count=1 ./...
+	$(TESTCONTAINERS_ENV) $(GO) test -tags=integration -count=1 ./...
 
 ## bench: run the micro-benchmarks used in the README
 bench:
@@ -67,9 +67,49 @@ tidy:
 	$(GO) mod tidy
 
 ## check: the local gate used by CI
-check: fmt-check vet test
+check: fmt-check sanitize vet test
 
 check-full: check lint proto-check
+
+## sanitize: fail when internal business artifacts remain in tracked files
+sanitize:
+	./scripts/check-sanitization.sh
+
+## up: build and start the whole stack (infra + every service)
+up:
+	docker compose up --build -d
+
+down:
+	docker compose down
+
+ps:
+	docker compose ps
+
+logs:
+	docker compose logs -f --tail=200
+
+## helm-lint: validate the Kubernetes chart
+helm-lint: helm-sync
+	helm lint helm
+
+## helm-sync: mirror SQL and dashboard files into the chart
+helm-sync:
+	./scripts/sync-helm-files.sh
+
+## helm-sync-check: fail when the chart copies drift from configs/
+helm-sync-check:
+	@tmp=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	cp -R helm "$$tmp/helm"; \
+	./scripts/sync-helm-files.sh; \
+	diff -ru "$$tmp/helm/files" helm/files >/dev/null || { \
+		echo "helm/files is stale; run 'make helm-sync' and commit the result."; \
+		diff -ru "$$tmp/helm/files" helm/files; exit 1; \
+	}
+
+## k8s-template: render the chart for inspection
+k8s-template: helm-sync
+	helm template monster helm
 
 clean:
 	rm -rf $(BIN_DIR)

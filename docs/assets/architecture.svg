@@ -1,0 +1,116 @@
+<svg viewBox="0 0 960 692" width="960" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; fill: #1e293b; }
+    .title { font-size: 16px; font-weight: 600; }
+    .h { font-size: 12px; font-weight: 600; }
+    .body { font-size: 12px; }
+    .sub { font-size: 10px; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#22c55e"/>
+    </marker>
+  </defs>
+
+  <text x="480" y="32" class="title" text-anchor="middle">Monster container architecture</text>
+
+  <!-- Clients: y=64, h=44, x=140/380/620, w=200 -->
+  <rect x="140" y="64" width="200" height="44" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="90" class="h" text-anchor="middle">Business services</text>
+
+  <rect x="380" y="64" width="200" height="44" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="480" y="90" class="h" text-anchor="middle">SMS providers</text>
+
+  <rect x="620" y="64" width="200" height="44" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="720" y="90" class="h" text-anchor="middle">Admin console</text>
+
+  <!-- Application: y=156, h=64 -->
+  <rect x="160" y="156" width="280" height="64" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="300" y="182" class="h" text-anchor="middle">monster-sms</text>
+  <text x="300" y="200" class="sub" text-anchor="middle">HTTP API, consumers, billing</text>
+
+  <rect x="520" y="156" width="280" height="64" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="182" class="h" text-anchor="middle">monster-usercenter</text>
+  <text x="660" y="200" class="sub" text-anchor="middle">users, JWT, Casbin</text>
+
+  <!-- Client to application -->
+  <path d="M240,113 C240,130 280,130 280,145" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M480,113 C480,130 400,130 400,145" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M720,113 C720,130 680,130 680,145" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <!-- sms to usercenter -->
+  <path d="M445,188 L509,188" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="477" y="176" class="sub" text-anchor="middle">gRPC auth</text>
+
+  <!-- Kafka: y=268, h=54, x=330, w=300 -->
+  <rect x="330" y="268" width="300" height="54" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="480" y="292" class="h" text-anchor="middle">Kafka</text>
+  <text x="480" y="309" class="sub" text-anchor="middle">q_sms_common, q_sms_verify, q_sms_uplink, q_monitor</text>
+
+  <path d="M340,225 L340,257" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="352" y="246" class="sub">publish</text>
+  <path d="M660,225 C660,245 600,240 600,257" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow-amber)"/>
+  <text x="612" y="246" class="sub">events</text>
+
+  <!-- Workers: y=376, h=54, x=110/370/630, w=220 -->
+  <rect x="110" y="376" width="220" height="54" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="220" y="400" class="h" text-anchor="middle">SMS consumer</text>
+  <text x="220" y="417" class="sub" text-anchor="middle">idempotency, provider dispatch</text>
+
+  <rect x="370" y="376" width="220" height="54" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="480" y="400" class="h" text-anchor="middle">monster-pump</text>
+  <text x="480" y="417" class="sub" text-anchor="middle">Kafka to MongoDB ETL</text>
+
+  <rect x="630" y="376" width="220" height="54" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="740" y="400" class="h" text-anchor="middle">monster-nightwatch</text>
+  <text x="740" y="417" class="sub" text-anchor="middle">scheduled cleanup and state</text>
+
+  <path d="M380,327 C380,350 250,350 250,365" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <path d="M500,327 L500,365" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="510" y="350" class="sub">monitor</text>
+
+  <!-- Storage: y=486, h=54, x=120/370/620, w=220 -->
+  <rect x="120" y="486" width="220" height="54" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="230" y="510" class="h" text-anchor="middle">Redis</text>
+  <text x="230" y="527" class="sub" text-anchor="middle">limits, codes, idempotency</text>
+
+  <rect x="370" y="486" width="220" height="54" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="480" y="510" class="h" text-anchor="middle">MySQL</text>
+  <text x="480" y="527" class="sub" text-anchor="middle">templates, scenes, history, reports</text>
+
+  <rect x="620" y="486" width="220" height="54" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="730" y="510" class="h" text-anchor="middle">MongoDB</text>
+  <text x="730" y="527" class="sub" text-anchor="middle">analytics events</text>
+
+  <path d="M180,435 C180,460 230,460 230,475" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <path d="M300,435 C300,460 480,460 480,475" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <text x="390" y="448" class="sub" text-anchor="middle">history</text>
+  <path d="M550,435 C550,460 730,460 730,475" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <text x="640" y="448" class="sub" text-anchor="middle">analytics</text>
+
+  <!-- Rate-limit path along the left edge -->
+  <path d="M155,200 C80,200 80,513 109,513" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+  <text x="96" y="320" class="sub" writing-mode="tb">rate limits</text>
+
+  <!-- Observability group: y=580, h=76, x=120, w=720 -->
+  <rect x="120" y="592" width="720" height="76" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="132" y="608" class="sub">Observability: every service exports OTLP traces and Prometheus metrics</text>
+  <rect x="150" y="618" width="180" height="36" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="240" y="640" class="h" text-anchor="middle">Jaeger (OTLP)</text>
+  <rect x="390" y="618" width="180" height="36" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="480" y="640" class="h" text-anchor="middle">Prometheus</text>
+  <rect x="630" y="618" width="180" height="36" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="720" y="640" class="h" text-anchor="middle">Grafana</text>
+
+  <!-- Nightwatch loop-back, painted above the data row -->
+  <path d="M850,403 C890,403 890,572 850,572 C700,572 300,572 250,572 C230,572 230,562 230,551" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow)"/>
+</svg>

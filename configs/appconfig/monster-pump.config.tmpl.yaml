@@ -28,6 +28,7 @@ mongo:
   collection: test # mongodb collection name
   username: monster
   password: monster-dev-password
+  auth-source: admin
   timeout: 30s
   tls:
     use-tls: false

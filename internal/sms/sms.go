@@ -3,9 +3,9 @@ package sms
 import (
 	"context"
 	"github.com/ashwinyue/monster/internal/pkg/client/usercenter"
-	"github.com/ashwinyue/monster/internal/pkg/idempotent"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/header"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/trace"
+	"github.com/ashwinyue/monster/internal/sms/billing"
 	"github.com/ashwinyue/monster/internal/sms/biz"
 	"github.com/ashwinyue/monster/internal/sms/checker"
 	"github.com/ashwinyue/monster/internal/sms/middleware/validate"
@@ -17,6 +17,7 @@ import (
 	"github.com/ashwinyue/monster/internal/sms/types"
 	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/ashwinyue/monster/pkg/db"
+	"github.com/ashwinyue/monster/pkg/idempotent"
 	"github.com/ashwinyue/monster/pkg/log"
 	"github.com/ashwinyue/monster/pkg/observability"
 	genericoptions "github.com/ashwinyue/monster/pkg/options"
@@ -41,6 +42,8 @@ type Config struct {
 	Accounts               map[string]string
 	UserCenterAddr         string
 	AiliyunSmsOptions      *ailiyunoptions.SmsOptions
+	BillingOptions         *billing.Options
+	HistoryReveal          bool
 }
 
 // Complete fills in any fields not set that are required to have valid data. It's mutating the receiver.
@@ -58,6 +61,7 @@ type SmsServer struct {
 	mqsrv    MqServer
 	mqsrv2   MqServer
 	mqsrv3   MqServer
+	billing  *billing.Service
 	config   completedConfig
 	shutdown observability.Shutdown
 }
@@ -111,10 +115,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 	}
 
 	// creates an idempotent instance
-	idt, err := idempotent.NewIdempotent(rds)
-	if err != nil {
-		return nil, err
-	}
+	idt := idempotent.New(idempotent.WithRedis(rds))
 
 	// Dial usercenter once and inject the client; the sms service authenticates
 	// template management calls through it.
@@ -123,8 +124,14 @@ func (c completedConfig) New() (*SmsServer, error) {
 		return nil, err
 	}
 
-	bizIns := biz.NewBiz(ds, rds, idt, l, factory)
-	srv := service.NewSmsServerService(bizIns)
+	billingOpts := billing.DefaultOptions()
+	if c.BillingOptions != nil {
+		billingOpts = *c.BillingOptions
+	}
+	billingSvc := billing.New(ds, billingOpts)
+
+	bizIns := biz.NewBiz(ds, rds, idt, l, factory, billingOpts.ReachStatus)
+	srv := service.NewSmsServerService(bizIns, billingSvc, c.HistoryReveal)
 
 	// Sets the running mode for the Gin
 	gin.SetMode(gin.ReleaseMode)
@@ -189,7 +196,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 	// Need start grpc server first. http server depends on grpc sever.
 	return &SmsServer{
 		httpsrv: httpsrv, mqsrv: mqsrv, mqsrv2: mqsrv2, mqsrv3: mqsrv3,
-		config: c, shutdown: shutdown,
+		billing: billingSvc, config: c, shutdown: shutdown,
 	}, nil
 }
 
@@ -201,6 +208,11 @@ func (s *SmsServer) Run(stopCh <-chan struct{}) error {
 	go s.mqsrv.RunOrDie()
 	go s.mqsrv2.RunOrDie()
 	go s.mqsrv3.RunOrDie()
+
+	billingCtx, cancelBilling := context.WithCancel(context.Background())
+	defer cancelBilling()
+	go s.billing.Run(billingCtx)
+
 	<-stopCh
 
 	log.Infof("Gracefully shutting down sms server ...")
@@ -211,6 +223,7 @@ func (s *SmsServer) Run(stopCh <-chan struct{}) error {
 	s.mqsrv.GracefulStop()
 	s.mqsrv2.GracefulStop()
 	s.mqsrv3.GracefulStop()
+	cancelBilling()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

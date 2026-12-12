@@ -31,6 +31,12 @@ jobs:
       - name: gofmt
         run: make fmt-check
 
+      - name: sanitization gate
+        run: make sanitize
+
+      - name: helm files are in sync
+        run: make helm-sync-check
+
       - name: go vet
         run: make vet
 
@@ -77,7 +83,23 @@ jobs:
           cache: true
 
       - name: Integration tests
-        run: cd test/integration && go test -count=1 ./...
+        run: go test -tags=integration -count=1 ./...
+
+  helm:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: helm lint
+        run: helm lint helm
+
+      - name: helm template
+        run: helm template monster helm >/dev/null
 
   lint:
     name: golangci-lint

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/ashwinyue/monster/internal/sms/model"
@@ -43,20 +45,28 @@ func ackDuplicate(err error) error {
 // by the caller, so every attempt is persisted exactly once.
 func deliver(ctx context.Context, providers *factory.ProviderFactory, msg *types.TemplateMsgRequest) (*model.HistoryM, error) {
 	history := &model.HistoryM{
-		Mobile:            msg.PhoneNumber,
-		SendTime:          time.Now(),
-		Content:           msg.Content,
-		MessageTemplateID: msg.TemplateID,
+		Mobile:             msg.PhoneNumber,
+		SendTime:           time.Now(),
+		Content:            msg.Content,
+		MessageTemplateID:  msg.TemplateID,
+		ExtCode:            msg.ExtCode,
+		Brand:              msg.Brand,
+		MarketingProgramID: msg.MarketingProgramID,
+		DemanderID:         msg.DemanderID,
+		MessageType:        msg.MessageType,
+		Region:             msg.Region,
+		Parts:              msg.Parts,
 	}
 
 	var errs []error
-	for _, name := range msg.Providers {
-		if _, err := providers.GetSMSTemplateProvider(types.ProviderType(name)); err != nil {
+	for _, name := range providerOrder(msg) {
+		providerType := types.ProviderType(strings.ToLower(name))
+		if _, err := providers.GetSMSTemplateProvider(providerType); err != nil {
 			errs = append(errs, err)
 			continue
 		}
 
-		result, err := providers.Send(ctx, types.ProviderType(name), msg)
+		result, err := providers.Send(ctx, providerType, msg)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("provider %s: %w", name, err))
 			continue
@@ -66,6 +76,7 @@ func deliver(ctx context.Context, providers *factory.ProviderFactory, msg *types
 		history.MessageID = result.BizId
 		history.Code = result.Code
 		history.Message = result.Message
+		history.Provider = strings.ToUpper(name)
 		return history, nil
 	}
 
@@ -75,6 +86,30 @@ func deliver(ctx context.Context, providers *factory.ProviderFactory, msg *types
 		history.Message = "no provider configured"
 	}
 	return history, errors.Join(append([]error{ErrDeliveryFailed}, errs...)...)
+}
+
+// providerOrder puts the primary provider first, then the fallback list,
+// removing duplicates. Provider names are compared case-insensitively.
+func providerOrder(msg *types.TemplateMsgRequest) []string {
+	order := make([]string, 0, len(msg.Providers)+1)
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		if slices.ContainsFunc(order, func(existing string) bool {
+			return strings.EqualFold(existing, name)
+		}) {
+			return
+		}
+		order = append(order, name)
+	}
+
+	add(msg.Provider)
+	for _, name := range msg.Providers {
+		add(name)
+	}
+	return order
 }
 
 // IdempotentChecker is the subset of idempotent behaviour consumers use.

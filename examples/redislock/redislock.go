@@ -107,4 +107,4 @@ func (rl *RedisLock) SetExpire(seconds uint32) {
 	atomic.StoreUint32(&rl.seconds, seconds)
 }
 
-// todo 实现锁续约逻辑
+// TODO: implement lock renewal.

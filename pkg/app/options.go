@@ -50,6 +50,12 @@ func AddConfigFlag(fs *pflag.FlagSet, name string, watch bool) {
 	// strings.NewReplacer function to specify replacing periods and hyphens with underscores.
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_", "-", "_")) // old/new,old/new
 
+	// Bind the credential keys explicitly. viper.Unmarshal only sees keys that
+	// are registered, so AutomaticEnv alone would leave secrets from the
+	// config file in place; these bindings let Compose and Kubernetes inject
+	// them without writing them to disk.
+	bindCredentialEnv()
+
 	cobra.OnInitialize(func() {
 		if cfgFile != "" {
 			viper.SetConfigFile(cfgFile)
@@ -80,7 +86,29 @@ func AddConfigFlag(fs *pflag.FlagSet, name string, watch bool) {
 
 func PrintConfig() {
 	for _, key := range viper.AllKeys() {
-		log.Debugw(fmt.Sprintf("CFG: %s=%v", key, viper.Get(key)))
+		value := viper.Get(key)
+		if log.IsSensitiveKey(key) {
+			value = "****"
+		}
+		log.Debugw(fmt.Sprintf("CFG: %s=%v", key, value))
+	}
+}
+
+// bindCredentialEnv lets deployments override secrets without writing them to
+// a config file. The generic names are shared by every service; the
+// MONSTER_-prefixed variants allow a single environment to serve several.
+func bindCredentialEnv() {
+	bindings := map[string][]string{
+		"mysql.password":          {"MYSQL_PASSWORD", "MONSTER_MYSQL_PASSWORD"},
+		"redis.password":          {"REDIS_PASSWORD", "MONSTER_REDIS_PASSWORD"},
+		"mongo.password":          {"MONGO_PASSWORD", "MONSTER_MONGO_PASSWORD"},
+		"jwt.key":                 {"JWT_KEY", "MONSTER_JWT_KEY"},
+		"ailiyun.accessKeyId":     {"ALIYUN_ACCESS_KEY_ID", "MONSTER_ALIYUN_ACCESS_KEY_ID"},
+		"ailiyun.accessKeySecret": {"ALIYUN_ACCESS_KEY_SECRET", "MONSTER_ALIYUN_ACCESS_KEY_SECRET"},
+	}
+
+	for key, envs := range bindings {
+		_ = viper.BindEnv(append([]string{key}, envs...)...)
 	}
 }
 

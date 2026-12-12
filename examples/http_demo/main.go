@@ -17,13 +17,13 @@ func main() {
 		SetResult(&AuthSuccess{}).
 		Post(url)
 	if err != nil {
-		log.Errorf("请求失败: %v\n", err)
+		log.Errorf("request failed: %v\n", err)
 	}
 
 	fmt.Print(response)
 
 	if response.StatusCode() >= 400 {
-		fmt.Printf("服务器返回错误状态码: %d\n", response.StatusCode())
+		fmt.Printf("server returned error status: %d\n", response.StatusCode())
 	}
 
 	//resp, err := client.R().
@@ -31,14 +31,14 @@ func main() {
 	//		Tags: []string{"new tag1", "new tag2"},
 	//	}).
 	//	SetAuthToken("C6A79608-782F-4ED0-A11D-BD82FAD829CD").
-	//	SetError(&errorStruct). // 注意这里传入了错误结构体的地址
+	//	SetError(&errorStruct). // Note the address of the error struct is passed here.
 	//	Patch("https://myapp.com/articles/1234")
 	//
 	//if err != nil {
-	//	fmt.Printf("请求失败: %v\n", err)
-	//} else if resp.IsError() { // 检查是否是错误响应
-	//	fmt.Printf("错误码: %d\n", errorStruct.Code)
-	//	// 根据需要处理错误码
+	//	fmt.Printf("request failed: %v\n", err)
+	//} else if resp.IsError() { // Check whether this is an error response.
+	//	fmt.Printf("error code: %d\n", errorStruct.Code)
+	//	// Handle the error code as needed.
 	//}
 
 }

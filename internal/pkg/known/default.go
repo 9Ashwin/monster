@@ -1,9 +1,9 @@
 package known
 
 const (
-	// TraceIDKey 用来定义 Gin 上下文中的键，代表请求的 uuid.
+	// TraceIDKey is the Gin context key holding the request UUID.
 	TraceIDKey = "Trace-ID"
 
-	// UsernameKey 用来定义 Gin 上下文的键，代表请求的所有者.
+	// UsernameKey is the Gin context key holding the request owner.
 	UsernameKey = "Username"
 )

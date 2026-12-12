@@ -1,0 +1,95 @@
+<svg viewBox="0 0 900 560" width="900" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; fill: #1e293b; }
+    .title { font-size: 16px; font-weight: 600; }
+    .col { font-size: 11px; font-weight: 600; fill: #64748b; }
+    .h { font-size: 12px; font-weight: 600; }
+    .sub { font-size: 10px; fill: #64748b; }
+    .note { font-size: 10px; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#22c55e"/>
+    </marker>
+  </defs>
+
+  <text x="450" y="32" class="title" text-anchor="middle">One send request, end to end</text>
+  <text x="240" y="64" class="col" text-anchor="middle">Synchronous request path</text>
+  <text x="660" y="64" class="col" text-anchor="middle">Asynchronous delivery path</text>
+
+  <!-- Left column: x=80, w=320, h=48 -->
+  <rect x="80" y="84" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="103" class="h" fill="#1e40af" text-anchor="middle">1. HTTP request</text>
+  <text x="240" y="119" class="sub" text-anchor="middle">POST /v1/message/scene</text>
+
+  <rect x="80" y="158" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="177" class="h" fill="#1e40af" text-anchor="middle">2. Load scene and template</text>
+  <text x="240" y="193" class="sub" text-anchor="middle">Redis cache-aside, then MySQL</text>
+
+  <rect x="80" y="232" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="251" class="h" fill="#1e40af" text-anchor="middle">3. Check rate limits</text>
+  <text x="240" y="267" class="sub" text-anchor="middle">one Redis Lua script, atomic window</text>
+
+  <rect x="80" y="306" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="325" class="h" fill="#1e40af" text-anchor="middle">4. Issue verification code</text>
+  <text x="240" y="341" class="sub" text-anchor="middle">crypto/rand, five minute TTL</text>
+
+  <rect x="80" y="380" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="399" class="h" fill="#1e40af" text-anchor="middle">5. Issue idempotency token</text>
+  <text x="240" y="415" class="sub" text-anchor="middle">consumed later by the consumer</text>
+
+  <rect x="80" y="454" width="320" height="48" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="240" y="473" class="h" fill="#1e40af" text-anchor="middle">6. Publish to Kafka</text>
+  <text x="240" y="489" class="sub" text-anchor="middle">topic chosen by message type</text>
+
+  <!-- Left connectors -->
+  <path d="M240,137 L240,147" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M240,211 L240,221" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M240,285 L240,295" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M240,359 L240,369" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <path d="M240,433 L240,443" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <!-- Handoff -->
+  <path d="M405,478 L489,478" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <text x="447" y="468" class="sub" text-anchor="middle">Kafka topic</text>
+
+  <!-- Right column: x=500, w=320, h=48 -->
+  <rect x="500" y="84" width="320" height="48" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="103" class="h" fill="#b45309" text-anchor="middle">7. Consume message</text>
+  <text x="660" y="119" class="sub" text-anchor="middle">per-topic consumer group</text>
+
+  <rect x="500" y="158" width="320" height="48" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="177" class="h" fill="#b45309" text-anchor="middle">8. Check idempotency</text>
+  <text x="660" y="193" class="sub" text-anchor="middle">duplicate: acknowledge and count</text>
+
+  <rect x="500" y="232" width="320" height="48" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="251" class="h" fill="#b45309" text-anchor="middle">9. Send via provider</text>
+  <text x="660" y="267" class="sub" text-anchor="middle">retry, circuit breaker, fallback order</text>
+
+  <rect x="500" y="306" width="320" height="48" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="325" class="h" fill="#b45309" text-anchor="middle">10. Write history</text>
+  <text x="660" y="341" class="sub" text-anchor="middle">exactly one row per attempt</text>
+
+  <rect x="500" y="380" width="320" height="48" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="660" y="399" class="h" fill="#b45309" text-anchor="middle">11. Apply delivery report</text>
+  <text x="660" y="415" class="sub" text-anchor="middle">status becomes DELIVERED</text>
+
+  <rect x="500" y="454" width="320" height="48" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="660" y="473" class="h" fill="#166534" text-anchor="middle">12. Aggregate billing</text>
+  <text x="660" y="489" class="sub" text-anchor="middle">daily detail, then monthly report</text>
+
+  <!-- Right connectors -->
+  <path d="M660,137 L660,147" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <path d="M660,211 L660,221" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <path d="M660,285 L660,295" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <path d="M660,359 L660,369" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+  <path d="M660,433 L660,443" fill="none" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+
+  <text x="450" y="530" class="note" text-anchor="middle">W3C traceparent travels HTTP to Kafka to consumer, so one trace spans both columns.</text>
+</svg>

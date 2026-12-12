@@ -3,6 +3,7 @@ package types
 import (
 	"fmt"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -26,7 +27,32 @@ const (
 	StatusSuccess = "SUCCESS"
 	StatusFailed  = "FAILED"
 	ErrorStatus   = "ERROR"
+
+	// ReportStatusDelivered and ReportStatusUndelivered are normalized
+	// delivery-report states derived from provider callbacks.
+	ReportStatusDelivered   = "DELIVERED"
+	ReportStatusUndelivered = "UNDELIVERED"
 )
+
+// Message types delivered by the gateway.
+const (
+	MessageTypeSMS  = "SMS"
+	MessageTypeMMS  = "MMS"
+	MessageTypeAIM  = "AIM"
+	MessageTypeText = "TEXT"
+)
+
+// Template and scene lifecycle states.
+const (
+	TemplateStatusActive   = "ACTIVE"
+	TemplateStatusDisabled = "DISABLED"
+	SceneStatusActive      = "ACTIVE"
+	SceneStatusDisabled    = "DISABLED"
+)
+
+// SceneAppGateway is the application identifier used by the gateway. The
+// batch service uses the same value when it requests an ext code.
+const SceneAppGateway = "MONSTER_GATEWAY"
 
 const (
 	// LimitLeftTime is the lifetime of all rate-limit counters.
@@ -46,16 +72,24 @@ const (
 
 // TemplateMsgRequest defines a template message request for kafka queue.
 type TemplateMsgRequest struct {
-	PhoneNumber  string   `json:"phoneNumber"`
-	SendTime     string   `json:"sendTime"`
-	Content      string   `json:"content"`
-	SignName     string   `json:"signName"`
-	DestCode     string   `json:"destCode"`
-	SequenceId   int64    `json:"sequenceId"`
-	RequestId    string   `json:"requestId"`
-	TemplateID   int64    `json:"templateId"`
-	TemplateCode string   `json:"templateCode"`
-	Providers    []string `json:"providers"`
+	PhoneNumber        string   `json:"phoneNumber"`
+	SendTime           string   `json:"sendTime"`
+	Content            string   `json:"content"`
+	SignName           string   `json:"signName"`
+	DestCode           string   `json:"destCode"`
+	SequenceId         int64    `json:"sequenceId"`
+	RequestId          string   `json:"requestId"`
+	TemplateID         int64    `json:"templateId"`
+	TemplateCode       string   `json:"templateCode"`
+	Providers          []string `json:"providers"`
+	Provider           string   `json:"provider"`
+	ExtCode            int64    `json:"extCode"`
+	Brand              string   `json:"brand"`
+	MarketingProgramID int      `json:"marketingProgramId"`
+	DemanderID         int64    `json:"demanderId"`
+	MessageType        string   `json:"messageType"`
+	Region             string   `json:"region"`
+	Parts              int      `json:"parts"`
 }
 
 // UplinkMsgRequest defines an uplink message request for kafka queue.
@@ -114,4 +148,15 @@ func WrapperTemplateCfg(templateCode string) string {
 // WrapperCode  is used to build the key name in Redis.
 func WrapperCode(templateCode, mobile string) string {
 	return fmt.Sprintf("%s%s%s%s%s", TemplateTypeVerificationCode, DELIMITER, templateCode, DELIMITER, mobile)
+}
+
+// MessageParts returns the billable number of SMS segments for content.
+// A single segment carries up to 70 characters; longer messages are split
+// into 67-character segments.
+func MessageParts(content string) int {
+	length := utf8.RuneCountInString(content)
+	if length <= 70 {
+		return 1
+	}
+	return (length + 66) / 67
 }

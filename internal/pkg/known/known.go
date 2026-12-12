@@ -1,10 +1,10 @@
 package known
 
 const (
-	// XRequestIDKey 用来定义 Gin 上下文中的键，代表请求的 uuid.
+	// XRequestIDKey is the Gin context key holding the request UUID.
 	XRequestIDKey = "X-Request-ID"
 
-	// XUsernameKey 用来定义 Gin 上下文的键，代表请求的所有者.
+	// XUsernameKey is the Gin context key holding the request owner.
 	XUsernameKey = "X-Username"
 
 	AdminUserID = "user-admin"

@@ -1,0 +1,106 @@
+{{- if .Values.mongo.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "monster.fullname" . }}-mongo
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "mongo" "context" .) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "monster.componentSelectorLabels" (dict "component" "mongo" "context" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monster.componentSelectorLabels" (dict "component" "mongo" "context" .) | nindent 8 }}
+    spec:
+      {{- include "monster.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "monster.serviceAccountName" . }}
+      {{- with .Values.global.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: mongo
+          image: "{{ .Values.mongo.image.repository }}:{{ .Values.mongo.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.global.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: mongo
+              containerPort: 27017
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: monster
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "monster.credentialsSecretName" . }}
+                  key: MONGO_PASSWORD
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - mongosh --quiet --eval "db.adminCommand('ping').ok"
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+          resources:
+            {{- toYaml .Values.mongo.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.mongo.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "monster.fullname" . }}-mongo-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if .Values.mongo.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "monster.fullname" . }}-mongo-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "mongo" "context" .) | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if or .Values.mongo.persistence.storageClass .Values.global.storageClass }}
+  {{- $class := .Values.mongo.persistence.storageClass | default .Values.global.storageClass }}
+  {{- if eq $class "-" }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ $class | quote }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.mongo.persistence.size }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "monster.mongo.host" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "monster.componentLabels" (dict "component" "mongo" "context" .) | nindent 4 }}
+spec:
+  selector:
+    {{- include "monster.componentSelectorLabels" (dict "component" "mongo" "context" .) | nindent 4 }}
+  ports:
+    - name: mongo
+      port: {{ .Values.mongo.service.port }}
+      targetPort: mongo
+{{- end }}

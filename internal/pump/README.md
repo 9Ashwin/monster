@@ -1,6 +1,6 @@
-# 测试 chan source-filter-sink
+# Testing the chan source-filter-sink
 
-如果想测试 `monster-pump`，可以使用以下代码来替换 `Run`：
+To test `monster-pump`, replace `Run` with the following code:
 
 ```go
 func (s preparedServer) Run() error {

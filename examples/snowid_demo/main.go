@@ -8,7 +8,7 @@ import (
 
 func main() {
 	o := func(*id.SonyflakeOptions) {
-		id.WithSonyflakeMachineId(1) // 自定义机器ID，默认为自动检测
+		id.WithSonyflakeMachineId(1) // Custom machine ID; defaults to auto-detection.
 	}
 
 	snowIns := id.NewSonyflake(o)

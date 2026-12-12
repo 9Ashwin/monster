@@ -1,17 +1,19 @@
 package service
 
 import (
+	"github.com/ashwinyue/monster/internal/sms/billing"
 	"github.com/ashwinyue/monster/internal/sms/biz"
 )
 
-// SmsServerService is a struct that implements the v1.UnimplementedSmsServerServer interface
-// and holds the business logic, represented by a IBiz instance.
+// SmsServerService implements the SMS service API and owns the business
+// dependencies shared by the HTTP controllers.
 type SmsServerService struct {
-	biz biz.IBiz
+	biz           biz.IBiz
+	billing       *billing.Service
+	revealHistory bool
 }
 
-// NewSmsServerService is a constructor function that takes a IBiz instance
-// as an input and returns a new SmsServerService instance.
-func NewSmsServerService(biz biz.IBiz) *SmsServerService {
-	return &SmsServerService{biz: biz}
+// NewSmsServerService creates a service instance.
+func NewSmsServerService(biz biz.IBiz, billingService *billing.Service, revealHistory bool) *SmsServerService {
+	return &SmsServerService{biz: biz, billing: billingService, revealHistory: revealHistory}
 }

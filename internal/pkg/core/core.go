@@ -7,17 +7,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ErrResponse 定义了发生错误时的返回消息.
+// ErrResponse defines the response body returned when an error occurs.
 type ErrResponse struct {
-	// Code 指定了业务错误码.
+	// Code is the business error code.
 	Code string `json:"code"`
 
-	// Message 包含了可以直接对外展示的错误信息.
+	// Message is the error text safe to show to callers.
 	Message string `json:"message"`
 }
 
-// WriteResponse 将错误或响应数据写入 HTTP 响应主体。
-// WriteResponse 使用 errno.Decode 方法，根据错误类型，尝试从 err 中提取业务错误码和错误信息.
+// WriteResponse writes either an error or response data to the HTTP body.
+// WriteResponse uses errno.Decode to extract the business error code and message from err.
 func WriteResponse(c *gin.Context, err error, data any) {
 	if err != nil {
 		hcode, code, message := errno.Decode(err)

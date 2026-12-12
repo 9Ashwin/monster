@@ -7,24 +7,24 @@ import (
 	"github.com/google/uuid"
 )
 
-// TraceID 是一个 Gin 中间件，用来在每一个 HTTP 请求的 context, response 中注入 `Trace-ID` 键值对.
+// TraceID is a Gin middleware that injects a Trace-ID into the context and response of every HTTP request.
 func TraceID() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// 检查请求头中是否有 `Trace-ID`，如果有则复用，没有则新建
+		// Reuse the incoming Trace-ID header when present, otherwise generate one.
 		traceID := c.Request.Header.Get(known.TraceIDKey)
 
 		if traceID == "" {
 			traceID = uuid.New().String()
-			// 将 Trace-ID 保存在 HTTP 请求头中，Header 的键为 `Trace-ID`
+			// Store the Trace-ID in the request header under the Trace-ID key.
 			c.Request.Header.Set(known.TraceIDKey, traceID)
 
 		}
 
-		// 将 Trace-ID 保存在 HTTP 返回头中，Header 的键为 `Trace-ID`
+		// Store the Trace-ID in the response header under the Trace-ID key.
 		c.Writer.Header().Set(known.TraceIDKey, traceID)
 
-		// 将 `trace.id` 保存在 gin.Context 中，方便后边程序使用
-		// 使用 `trace.id` 而没有使用 `known.TraceIDKey`，是为了跟其它组件保持一致
+		// Store trace.id in gin.Context so later handlers can use it.
+		// Use trace.id instead of known.TraceIDKey to stay consistent with other components.
 		c.Set("trace.id", traceID)
 
 		_ = log.WithContext(c, "trace.id", traceID)

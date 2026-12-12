@@ -46,12 +46,12 @@ func BenchmarkNewCode(b *testing.B) {
 }
 
 func BenchmarkNewCodeTimeConsuming(b *testing.B) {
-	b.StopTimer() // 调用该函数停止压力测试的时间计数
+	b.StopTimer() // Stop timing the benchmark.
 
 	id := NewCode(1)
 	assert.Equal(b, "VHB4JX86", id)
 
-	b.StartTimer() // 重新开始时间
+	b.StartTimer() // Resume timing.
 
 	for i := 0; i < b.N; i++ {
 		NewCode(1)

@@ -5,14 +5,14 @@ import (
 )
 
 const (
-	// Redis 的时间单位是秒
-	TimeUnit_MIN   = 60           // 1分钟
-	TimeUnit_10MIN = 10 * 60      // 10分钟
-	TimeUnit_HOUR  = 60 * 60      // 1小时
-	TimeUnit_DAY   = 24 * 60 * 60 // 1天
+	// Redis time units are in seconds.
+	TimeUnit_MIN   = 60           // 1 minute
+	TimeUnit_10MIN = 10 * 60      // 10 minutes
+	TimeUnit_HOUR  = 60 * 60      // 1 hour
+	TimeUnit_DAY   = 24 * 60 * 60 // 1 day
 )
 
-// base 缓存基础结构
+// base is the base cache struct.
 type base struct {
 	redisClient *redis.Client
 	keyPrefix   string

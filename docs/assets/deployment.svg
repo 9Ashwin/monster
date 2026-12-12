@@ -1,0 +1,102 @@
+<svg viewBox="0 0 960 520" width="960" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; fill: #1e293b; }
+    .title { font-size: 16px; font-weight: 600; }
+    .panel { font-size: 12px; font-weight: 600; }
+    .label { font-size: 10px; font-weight: 600; fill: #64748b; }
+    .h { font-size: 11px; font-weight: 600; }
+    .sub { font-size: 10px; fill: #64748b; }
+    .note { font-size: 10px; fill: #64748b; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <text x="480" y="32" class="title" text-anchor="middle">Two supported ways to run the stack</text>
+
+  <!-- Left panel: Docker Compose -->
+  <rect x="40" y="60" width="430" height="420" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="55" y="84" class="panel">Docker Compose: single host</text>
+
+  <text x="55" y="116" class="label">Application containers</text>
+  <rect x="55" y="126" width="81" height="40" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="95" y="150" class="h" text-anchor="middle">usercenter</text>
+  <rect x="161" y="126" width="81" height="40" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="201" y="150" class="h" text-anchor="middle">sms</text>
+  <rect x="267" y="126" width="81" height="40" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="307" y="150" class="h" text-anchor="middle">pump</text>
+  <rect x="373" y="126" width="81" height="40" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="413" y="150" class="h" text-anchor="middle">nightwatch</text>
+
+  <text x="55" y="198" class="label">Infrastructure containers</text>
+  <rect x="55" y="208" width="81" height="40" rx="5" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="95" y="232" class="h" text-anchor="middle">Kafka</text>
+  <rect x="161" y="208" width="81" height="40" rx="5" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="201" y="232" class="h" text-anchor="middle">Redis</text>
+  <rect x="267" y="208" width="81" height="40" rx="5" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="307" y="232" class="h" text-anchor="middle">MySQL</text>
+  <rect x="373" y="208" width="81" height="40" rx="5" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="413" y="232" class="h" text-anchor="middle">Mongo</text>
+
+  <text x="55" y="280" class="label">Observability containers</text>
+  <rect x="55" y="290" width="116" height="40" rx="5" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="113" y="314" class="h" text-anchor="middle">Jaeger</text>
+  <rect x="197" y="290" width="116" height="40" rx="5" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="255" y="314" class="h" text-anchor="middle">Prometheus</text>
+  <rect x="339" y="290" width="116" height="40" rx="5" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="397" y="314" class="h" text-anchor="middle">Grafana</text>
+
+  <text x="55" y="374" class="note">docker compose up --build -d</text>
+  <text x="55" y="392" class="note">Credentials come from .env; every service mounts its YAML config.</text>
+  <text x="55" y="410" class="note">kafka-init creates the four topics before sms starts.</text>
+  <text x="55" y="428" class="note">The seed template 100001 uses the dummy provider.</text>
+
+  <!-- Right panel: Kubernetes -->
+  <rect x="490" y="60" width="430" height="420" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="505" y="84" class="panel">Kubernetes: Helm chart</text>
+
+  <rect x="605" y="104" width="200" height="36" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="705" y="126" class="h" text-anchor="middle">Release: monster</text>
+
+  <!-- trunk -->
+  <path d="M705,140 L705,384" fill="none" stroke="#64748b" stroke-width="1.5"/>
+
+  <!-- left boxes -->
+  <rect x="500" y="184" width="180" height="64" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="590" y="208" class="h" text-anchor="middle">Deployments</text>
+  <text x="590" y="224" class="sub" text-anchor="middle">4 app services + infra</text>
+
+  <rect x="500" y="268" width="180" height="64" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="590" y="292" class="h" text-anchor="middle">Services and Ingress</text>
+  <text x="590" y="308" class="sub" text-anchor="middle">HTTP and gRPC endpoints</text>
+
+  <rect x="500" y="352" width="180" height="64" rx="6" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="590" y="376" class="h" text-anchor="middle">PVCs</text>
+  <text x="590" y="392" class="sub" text-anchor="middle">mysql-data, mongo-data</text>
+
+  <!-- right boxes -->
+  <rect x="730" y="184" width="180" height="64" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="820" y="208" class="h" text-anchor="middle">Secrets</text>
+  <text x="820" y="224" class="sub" text-anchor="middle">4 config files + credentials</text>
+
+  <rect x="730" y="268" width="180" height="64" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="820" y="292" class="h" text-anchor="middle">Jobs</text>
+  <text x="820" y="308" class="sub" text-anchor="middle">kafka-init post-install hook</text>
+
+  <rect x="730" y="352" width="180" height="64" rx="6" fill="#f3e8ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="820" y="376" class="h" text-anchor="middle">ConfigMaps</text>
+  <text x="820" y="392" class="sub" text-anchor="middle">prometheus, grafana, mysql</text>
+
+  <!-- branches -->
+  <path d="M700,216 L691,216" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M710,216 L741,216" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M700,300 L691,300" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M710,300 L741,300" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M700,384 L691,384" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M710,384 L741,384" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <text x="505" y="440" class="note">helm install monster ./helm -n monster --create-namespace</text>
+  <text x="505" y="458" class="note">The chart renders the same four services and dependencies.</text>
+</svg>

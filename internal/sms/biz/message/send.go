@@ -12,14 +12,14 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
-	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
-	"github.com/ashwinyue/monster/pkg/id"
-	"github.com/ashwinyue/monster/pkg/log"
-
 	"github.com/ashwinyue/monster/internal/pkg/errno"
 	"github.com/ashwinyue/monster/internal/sms/checker"
 	"github.com/ashwinyue/monster/internal/sms/model"
 	"github.com/ashwinyue/monster/internal/sms/types"
+	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
+	"github.com/ashwinyue/monster/pkg/desensitize"
+	"github.com/ashwinyue/monster/pkg/id"
+	"github.com/ashwinyue/monster/pkg/log"
 )
 
 // Send validates a message against the template's rate-limit rules, issues a
@@ -30,17 +30,52 @@ func (b *messageBiz) Send(ctx context.Context, rq *v1.SendMessageRequest) error 
 	if err != nil {
 		return err
 	}
+	return b.sendWith(ctx, rq.TemplateCode, rq.Mobile, rq.Brand, nil, tm)
+}
 
-	cfgList, err := b.configurations(ctx, rq.TemplateCode)
+// SendByScene sends a message through a scene, attributing it to the scene's
+// brand, marketing program and ext code.
+func (b *messageBiz) SendByScene(ctx context.Context, rq *v1.SendBySceneRequest) error {
+	scene, err := b.ds.Scenes().FetchByExtCode(ctx, rq.ExtCode, types.SceneAppGateway)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errno.ErrSceneNotFound
+		}
+		return fmt.Errorf("send: fetch scene %d: %w", rq.ExtCode, err)
+	}
+	if scene.Status != "" && scene.Status != types.SceneStatusActive {
+		return errno.ErrSceneNotFound
+	}
+
+	templateCode := cmp.Or(rq.TemplateCode, scene.TemplateCode)
+	if templateCode == "" {
+		return errno.ErrTemplateNotFound
+	}
+	tm, err := b.template(ctx, templateCode)
+	if err != nil {
+		return err
+	}
+
+	brand := cmp.Or(rq.Brand, scene.Brand, tm.Brand)
+	return b.sendWith(ctx, templateCode, rq.Mobile, brand, scene, tm)
+}
+
+func (b *messageBiz) sendWith(
+	ctx context.Context,
+	templateCode, mobile, brand string,
+	scene *model.SceneM,
+	tm *model.TemplateM,
+) error {
+	cfgList, err := b.configurations(ctx, templateCode)
 	if err != nil {
 		return err
 	}
 
 	if err := b.rule.CheckRules(ctx, &checker.Request{
-		Mobile:       rq.Mobile,
-		TemplateCode: rq.TemplateCode,
+		Mobile:       mobile,
+		TemplateCode: templateCode,
 	}, cfgList); err != nil {
-		b.recordFailure(ctx, rq, tm, err)
+		b.recordFailure(ctx, mobile, tm, scene, err)
 		return err
 	}
 
@@ -49,11 +84,10 @@ func (b *messageBiz) Send(ctx context.Context, rq *v1.SendMessageRequest) error 
 		if err != nil {
 			return err
 		}
-		key := types.WrapperCode(rq.TemplateCode, rq.Mobile)
+		key := types.WrapperCode(templateCode, mobile)
 		if err := b.rds.Set(ctx, key, code, types.CodeTTL).Err(); err != nil {
 			return fmt.Errorf("send: cache verification code: %w", err)
 		}
-		rq.Code = code
 	}
 
 	requestID, err := b.idt.Token(ctx)
@@ -64,18 +98,37 @@ func (b *messageBiz) Send(ctx context.Context, rq *v1.SendMessageRequest) error 
 		log.C(ctx).Warnw("idempotency is disabled because redis is not configured")
 	}
 
+	extCode := tm.ExtCode
+	marketingProgramID := tm.MarketingProgramID
+	provider := tm.Provider
+	signName := cmp.Or(brand, tm.Sign)
+	if scene != nil {
+		extCode = scene.ExtCode
+		marketingProgramID = cmp.Or(scene.MarketingProgramID, marketingProgramID)
+		provider = cmp.Or(scene.Provider, provider)
+		signName = cmp.Or(scene.Sign, signName)
+	}
+
 	msg := types.TemplateMsgRequest{
-		PhoneNumber:  rq.Mobile,
-		SendTime:     time.Now().Format(time.RFC3339),
-		Content:      tm.Content,
-		SignName:     cmp.Or(rq.Brand, tm.Sign),
-		RequestId:    requestID,
-		TemplateCode: tm.TemplateCode,
-		TemplateID:   tm.ID,
-		Providers:    splitList(tm.Providers),
+		PhoneNumber:        mobile,
+		SendTime:           time.Now().Format(time.RFC3339),
+		Content:            tm.Content,
+		SignName:           signName,
+		RequestId:          requestID,
+		TemplateCode:       tm.TemplateCode,
+		TemplateID:         tm.ID,
+		Providers:          splitList(tm.Providers),
+		Provider:           provider,
+		ExtCode:            extCode,
+		Brand:              cmp.Or(brand, tm.Brand),
+		MarketingProgramID: marketingProgramID,
+		DemanderID:         tm.DemanderID,
+		MessageType:        cmp.Or(tm.MessageType, types.MessageTypeSMS),
+		Region:             cmp.Or(tm.Region, "CN"),
+		Parts:              types.MessageParts(signName + tm.Content),
 	}
 	if err := b.logger.WriteMessage(ctx, &msg, tm.Type); err != nil {
-		b.recordFailure(ctx, rq, tm, err)
+		b.recordFailure(ctx, mobile, tm, scene, err)
 		return fmt.Errorf("send: enqueue message: %w", err)
 	}
 
@@ -162,25 +215,33 @@ func (b *messageBiz) configurations(ctx context.Context, templateCode string) ([
 }
 
 // recordFailure writes a history row so rejected or failed sends stay auditable.
-func (b *messageBiz) recordFailure(ctx context.Context, rq *v1.SendMessageRequest, tm *model.TemplateM, cause error) {
+func (b *messageBiz) recordFailure(ctx context.Context, mobile string, tm *model.TemplateM, scene *model.SceneM, cause error) {
+	extCode := tm.ExtCode
+	marketingProgramID := tm.MarketingProgramID
+	if scene != nil {
+		extCode = scene.ExtCode
+		marketingProgramID = cmp.Or(scene.MarketingProgramID, marketingProgramID)
+	}
+
 	history := &model.HistoryM{
-		Mobile:            maskPhone(rq.Mobile),
-		SendTime:          time.Now(),
-		Status:            types.ErrorStatus,
-		Message:           cause.Error(),
-		Content:           tm.Content,
-		MessageTemplateID: tm.ID,
+		Mobile:             desensitize.Phone(mobile),
+		SendTime:           time.Now(),
+		Status:             types.ErrorStatus,
+		Message:            cause.Error(),
+		Content:            tm.Content,
+		MessageTemplateID:  tm.ID,
+		ExtCode:            extCode,
+		Brand:              tm.Brand,
+		MarketingProgramID: marketingProgramID,
+		DemanderID:         tm.DemanderID,
+		Provider:           tm.Provider,
+		MessageType:        cmp.Or(tm.MessageType, types.MessageTypeSMS),
+		Region:             cmp.Or(tm.Region, "CN"),
+		Parts:              types.MessageParts(tm.Sign + tm.Content),
 	}
 	if err := b.logger.WriterHistory(ctx, history); err != nil {
 		log.Errorw(err, "Failed to record failed message history")
 	}
-}
-
-func maskPhone(phone string) string {
-	if len(phone) < 8 {
-		return phone
-	}
-	return phone[:3] + "****" + phone[7:]
 }
 
 func splitList(value string) []string {
