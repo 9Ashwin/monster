@@ -1,6 +1,8 @@
 package sms
 
 import (
+	"github.com/gin-gonic/gin"
+
 	"github.com/ashwinyue/monster/internal/pkg/client/usercenter"
 	"github.com/ashwinyue/monster/internal/pkg/core"
 	"github.com/ashwinyue/monster/internal/pkg/errno"
@@ -8,26 +10,19 @@ import (
 	"github.com/ashwinyue/monster/internal/sms/controller/v1/template"
 	mw "github.com/ashwinyue/monster/internal/sms/middleware/auth"
 	"github.com/ashwinyue/monster/internal/sms/service"
-	"github.com/gin-contrib/pprof"
-	"github.com/gin-gonic/gin"
 )
 
-func installRouters(g *gin.Engine, svc *service.SmsServerService) {
+func installRouters(g *gin.Engine, svc *service.SmsServerService, authProvider usercenter.Interface) {
 	// register 404 Handler.
 	g.NoRoute(func(c *gin.Context) {
 		core.WriteResponse(c, errno.ErrPageNotFound, nil)
 	})
 
-	// register pprof handler
-	pprof.Register(g)
-
 	// creates a v1 router group
 	v1 := g.Group("/v1")
 	{
-		// get a grpc usercenter client
-		client := usercenter.GetClient()
 		// create template router group and adds an auth middleware.
-		templatev1 := v1.Group("/template", mw.BasicAuth(client))
+		templatev1 := v1.Group("/template", mw.BasicAuth(authProvider))
 		{
 			tl := template.New(svc)
 			templatev1.POST("", tl.Create)
@@ -49,5 +44,4 @@ func installRouters(g *gin.Engine, svc *service.SmsServerService) {
 		}
 
 	}
-
 }

@@ -26,30 +26,30 @@ type KQueue struct {
 	consumers        int
 }
 
-func NewKQueue(KafkaOptions *genericoptions.KafkaOptions, handler ConsumeHandler) (*KQueue, error) {
+func NewKQueue(kafkaOptions *genericoptions.KafkaOptions, handler ConsumeHandler) (*KQueue, error) {
 	r := kafka.ReaderConfig{
-		Brokers:           KafkaOptions.Brokers,
-		Topic:             KafkaOptions.Topic,
-		GroupID:           KafkaOptions.ReaderOptions.GroupID,
-		QueueCapacity:     KafkaOptions.ReaderOptions.QueueCapacity,
-		MinBytes:          KafkaOptions.ReaderOptions.MinBytes,
-		MaxBytes:          KafkaOptions.ReaderOptions.MaxBytes,
-		MaxWait:           KafkaOptions.ReaderOptions.MaxWait,
-		ReadBatchTimeout:  KafkaOptions.ReaderOptions.ReadBatchTimeout,
-		HeartbeatInterval: KafkaOptions.ReaderOptions.HeartbeatInterval,
-		CommitInterval:    KafkaOptions.ReaderOptions.CommitInterval,
-		RebalanceTimeout:  KafkaOptions.ReaderOptions.RebalanceTimeout,
-		StartOffset:       KafkaOptions.ReaderOptions.StartOffset,
-		MaxAttempts:       KafkaOptions.ReaderOptions.MaxAttempts,
+		Brokers:           kafkaOptions.Brokers,
+		Topic:             kafkaOptions.Topic,
+		GroupID:           kafkaOptions.ReaderOptions.GroupID,
+		QueueCapacity:     kafkaOptions.ReaderOptions.QueueCapacity,
+		MinBytes:          kafkaOptions.ReaderOptions.MinBytes,
+		MaxBytes:          kafkaOptions.ReaderOptions.MaxBytes,
+		MaxWait:           kafkaOptions.ReaderOptions.MaxWait,
+		ReadBatchTimeout:  kafkaOptions.ReaderOptions.ReadBatchTimeout,
+		HeartbeatInterval: kafkaOptions.ReaderOptions.HeartbeatInterval,
+		CommitInterval:    kafkaOptions.ReaderOptions.CommitInterval,
+		RebalanceTimeout:  kafkaOptions.ReaderOptions.RebalanceTimeout,
+		StartOffset:       kafkaOptions.ReaderOptions.StartOffset,
+		MaxAttempts:       kafkaOptions.ReaderOptions.MaxAttempts,
 	}
 
 	sink := &KQueue{
 		consumer:    kafka.NewReader(r),
 		handler:     handler,
 		channel:     make(chan kafka.Message),
-		forceCommit: KafkaOptions.ForceCommit,
-		processors:  KafkaOptions.Processors,
-		consumers:   KafkaOptions.Consumers,
+		forceCommit: kafkaOptions.ForceCommit,
+		processors:  kafkaOptions.Processors,
+		consumers:   kafkaOptions.Consumers,
 	}
 
 	return sink, nil
@@ -65,7 +65,9 @@ func (c *KQueue) Start() {
 }
 
 func (c *KQueue) Stop() {
-	c.consumer.Close()
+	if err := c.consumer.Close(); err != nil {
+		log.Errorf("Failed to close kafka reader: %v", err)
+	}
 }
 func (c *KQueue) startProducers() {
 	for i := 0; i < c.consumers; i++ {

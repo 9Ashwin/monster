@@ -2,6 +2,7 @@ package options
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/asaskevich/govalidator"
@@ -22,11 +23,21 @@ type JWTOptions struct {
 func NewJWTOptions() *JWTOptions {
 	return &JWTOptions{
 		// Realm:         "",
-		Key:           "monster-dev-password",
+		Key:           jwtKeyFromEnv(),
 		Expired:       2 * time.Hour,
 		MaxRefresh:    2 * time.Hour,
 		SigningMethod: "HS512",
 	}
+}
+
+// jwtKeyFromEnv keeps development working out of the box while letting
+// deployments inject their own secret; the in-repo default is never meant for
+// production.
+func jwtKeyFromEnv() string {
+	if key := os.Getenv("MONSTER_JWT_KEY"); key != "" {
+		return key
+	}
+	return "monster-dev-jwt-key-change-me"
 }
 
 // Validate is used to parse and validate the parameters entered by the user at

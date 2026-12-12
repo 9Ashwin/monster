@@ -2,30 +2,37 @@ package user
 
 import (
 	"context"
+	"errors"
+	"fmt"
+
+	"gorm.io/gorm"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 )
 
-// Update implements the 'Update' method of the IBiz interface, allowing modification of user data based on the provided update request.
+// Update applies the optional fields of rq to an existing user.
 func (b *userBiz) Update(ctx context.Context, rq *v1.UpdateUserRequest) error {
-	filters := map[string]any{"user_name": rq.Username}
-	userM, err := b.ds.Users().Fetch(ctx, filters)
+	userM, err := b.ds.Users().Fetch(ctx, map[string]any{"username": rq.Username})
 	if err != nil {
-		return err
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errno.ErrUserNotFound
+		}
+		return fmt.Errorf("user: fetch %q: %w", rq.Username, err)
 	}
 
 	if rq.Email != nil {
 		userM.Email = *rq.Email
 	}
-
 	if rq.Nickname != nil {
 		userM.Nickname = *rq.Nickname
 	}
-
 	if rq.Phone != nil {
 		userM.Phone = *rq.Phone
 	}
 
-	err = b.ds.Users().Update(ctx, userM)
-
-	return err
+	if err := b.ds.Users().Update(ctx, userM); err != nil {
+		return fmt.Errorf("user: update %q: %w", rq.Username, err)
+	}
+	return nil
 }

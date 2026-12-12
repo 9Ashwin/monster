@@ -3,27 +3,31 @@ package user
 import (
 	"context"
 	"errors"
-	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
+	"fmt"
+
 	"github.com/jinzhu/copier"
 	"gorm.io/gorm"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
+	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 )
 
-// Get implements the 'Get' method of the IBiz interface, which retrieves user information based on the provided request.
+// Get returns one user by name.
 func (b *userBiz) Get(ctx context.Context, rq *v1.GetUserRequest) (*v1.GetUserResponse, error) {
-	filters := map[string]any{"user_name": rq.Username}
-	userM, err := b.ds.Users().Fetch(ctx, filters)
+	userM, err := b.ds.Users().Fetch(ctx, map[string]any{"username": rq.Username})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
+			return nil, errno.ErrUserNotFound
 		}
-
-		return nil, err
+		return nil, fmt.Errorf("user: fetch %q: %w", rq.Username, err)
 	}
 
-	var resp v1.GetUserResponse
-	_ = copier.Copy(&resp, userM)
+	resp := &v1.GetUserResponse{}
+	if err := copier.Copy(resp, userM); err != nil {
+		return nil, fmt.Errorf("user: copy %q: %w", rq.Username, err)
+	}
 	resp.CreatedAt = userM.CreatedAt.Format("2006-01-02 15:04:05")
 	resp.UpdatedAt = userM.UpdatedAt.Format("2006-01-02 15:04:05")
 
-	return &resp, nil
+	return resp, nil
 }

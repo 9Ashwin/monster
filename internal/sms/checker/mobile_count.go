@@ -2,50 +2,40 @@ package checker
 
 import (
 	"context"
+	"fmt"
+
 	"github.com/ashwinyue/monster/internal/pkg/errno"
-	"github.com/ashwinyue/monster/internal/sms/store"
 	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/redis/go-redis/v9"
-	"time"
 )
 
+// MessageCountForMobileRule caps how many messages one mobile number may
+// receive for a template within the counter's lifetime (24h).
 type MessageCountForMobileRule struct {
-	DS  store.IStore
-	RDS *redis.Client
+	rds Redis
 }
 
-func NewMessageCountForMobileRule(DS store.IStore, RDS *redis.Client) *MessageCountForMobileRule {
-	return &MessageCountForMobileRule{DS: DS, RDS: RDS}
+// NewMessageCountForMobileRule builds the per-mobile counter rule.
+func NewMessageCountForMobileRule(rds Redis) *MessageCountForMobileRule {
+	return &MessageCountForMobileRule{rds: rds}
 }
 
 var _ Rule = (*MessageCountForMobileRule)(nil)
 
-// isValid validates if the message sending count for a specific mobile and template is within limits.
 func (m *MessageCountForMobileRule) isValid(ctx context.Context, rq *Request) error {
-	start := time.Now().Unix()
-	key := types.WrapperMobileCount(rq.Mobile, rq.TemplateCode)
+	key := types.WrapperMobileCount(rq.TemplateCode, rq.Mobile)
 
-	sentCount, err := m.RDS.Incr(ctx, key).Result()
+	sentCount, err := m.rds.Incr(ctx, key).Result()
 	if err != nil {
-		log.Errorf("Failed to increment count for key: %s, error: %v", key, err)
-		return err
+		return fmt.Errorf("checker: increment %s: %w", key, err)
 	}
-
 	if sentCount == 1 {
-		err = m.RDS.Expire(ctx, key, types.LimitLeftTime).Err()
-		if err != nil {
-			log.Fatalf("Error setting expiration for key: %v", err)
+		if err := m.rds.Expire(ctx, key, types.LimitLeftTime).Err(); err != nil {
+			return fmt.Errorf("checker: set ttl for %s: %w", key, err)
 		}
 	}
 
-	log.Infof("Mobile times checker took %d seconds", time.Now().Unix()-start)
-
-	isValid := sentCount <= rq.LimitValue
-	if !isValid {
-		log.Errorf("Exceed limit for this phone: %v", rq.Mobile)
+	if sentCount > rq.LimitValue {
 		return errno.ErrMobileCount
-
 	}
 	return nil
 }

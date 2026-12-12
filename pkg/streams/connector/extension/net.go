@@ -74,11 +74,11 @@ func (ns *NetSource) listenCtx() {
 	<-ns.ctx.Done()
 
 	if ns.conn != nil {
-		ns.conn.Close()
+		_ = ns.conn.Close()
 	}
 
 	if ns.listener != nil {
-		ns.listener.Close()
+		_ = ns.listener.Close()
 	}
 
 	close(ns.out)
@@ -117,7 +117,7 @@ func handleConnection(conn net.Conn, out chan<- any) {
 	}
 
 	log.Printf("Closing the NetSource connection %v", conn)
-	conn.Close()
+	_ = conn.Close()
 }
 
 // Via streams data through the given flow.
@@ -168,7 +168,7 @@ func (ns *NetSink) init() {
 		case string:
 			_, err := writer.WriteString(m)
 			if err == nil {
-				writer.Flush()
+				_ = writer.Flush()
 			}
 		default:
 			log.Printf("NetSink unsupported message type %v", m)
@@ -176,7 +176,7 @@ func (ns *NetSink) init() {
 	}
 
 	log.Printf("Closing the NetSink connection %v", ns.conn)
-	ns.conn.Close()
+	_ = ns.conn.Close()
 }
 
 // In returns an input channel for receiving data.

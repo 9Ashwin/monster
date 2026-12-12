@@ -1,11 +1,7 @@
 package flow
 
 import (
-	"context"
-	"github.com/ashwinyue/monster/pkg/log"
 	"github.com/ashwinyue/monster/pkg/streams"
-	"github.com/ashwinyue/monster/pkg/streams/util"
-	"golang.org/x/sync/semaphore"
 )
 
 // FlatMapFunction represents a FlatMap transformation function.
@@ -87,50 +83,6 @@ func (fm *FlatMap[T, R]) doStream() {
 	}
 	for i := 0; i < int(fm.parallelism); i++ {
 		sem <- struct{}{}
-	}
-	close(fm.out)
-}
-
-// doStream2 semaphore implement by buffer channel with struct
-func (fm *FlatMap[T, R]) doStream2() {
-	sem := util.NewSemaphore(fm.parallelism)
-	for elem := range fm.in {
-		sem.Acquire()
-		go func(element T) {
-			defer func() { sem.Release() }()
-			result := fm.flatMapFunction(element)
-			for _, item := range result {
-				fm.out <- item
-			}
-		}(elem.(T))
-	}
-	for i := 0; i < int(fm.parallelism); i++ {
-		sem.Acquire()
-	}
-	close(fm.out)
-}
-
-// doStream3 semaphore implement by golang.org/x/sync/semaphore
-func (fm *FlatMap[T, R]) doStream3() {
-	sem := semaphore.NewWeighted(int64(fm.parallelism))
-
-	for elem := range fm.in {
-		if err := sem.Acquire(context.Background(), 1); err != nil {
-			log.Errorf("...")
-		}
-		go func(element T) {
-			defer sem.Release(1)
-			result := fm.flatMapFunction(element)
-			for _, item := range result {
-				fm.out <- item
-			}
-		}(elem.(T))
-	}
-
-	for i := 0; i < int(fm.parallelism); i++ {
-		if err := sem.Acquire(context.Background(), 1); err != nil {
-			log.Errorf("...")
-		}
 	}
 	close(fm.out)
 }

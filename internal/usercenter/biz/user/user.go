@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/ashwinyue/monster/internal/usercenter/store"
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
+	"github.com/ashwinyue/monster/pkg/token"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -20,8 +21,9 @@ type IBiz interface {
 type userBiz struct {
 	ds  store.IStore
 	rds *redis.Client
+	tk  *token.Token
 }
 
-func New(ds store.IStore, rds *redis.Client) *userBiz {
-	return &userBiz{ds: ds, rds: rds}
+func New(ds store.IStore, rds *redis.Client, tk *token.Token) *userBiz {
+	return &userBiz{ds: ds, rds: rds, tk: tk}
 }

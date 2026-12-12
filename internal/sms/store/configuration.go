@@ -1,9 +1,10 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"sort"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -79,11 +80,10 @@ func (d *configurationStore) List(ctx context.Context, templateCode string, opts
 		Limit(-1).
 		Count(&count)
 
-	// 升序排序
-	sort.Sort(ByOrder(ret))
-	//sort.SliceStable(cfgList, func(i, j int) bool {
-	//	return cfgList[i].Order < cfgList[j].Order
-	//})
+	// Rules run in their configured order.
+	slices.SortFunc(ret, func(a, b *model.ConfigurationM) int {
+		return cmp.Compare(a.Order, b.Order)
+	})
 
 	return count, ret, ans.Error
 }

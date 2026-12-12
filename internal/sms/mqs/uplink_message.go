@@ -3,80 +3,80 @@ package mqs
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"github.com/ashwinyue/monster/internal/pkg/idempotent"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/segmentio/kafka-go"
+
 	"github.com/ashwinyue/monster/internal/pkg/meta"
 	"github.com/ashwinyue/monster/internal/sms/model"
 	"github.com/ashwinyue/monster/internal/sms/store"
 	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/google/uuid"
-	"github.com/segmentio/kafka-go"
 )
 
+// UplinkMessageConsumer records messages users send back to the provider.
 type UplinkMessageConsumer struct {
-	ctx    context.Context
-	idt    *idempotent.Idempotent
-	logger *writer.Writer
-	ds     store.IStore
+	ctx context.Context
+	idt IdempotentChecker
+	ds  store.IStore
 }
 
-func NewUplinkMessageConsumer(ctx context.Context, ds store.IStore, idt *idempotent.Idempotent, logger *writer.Writer) *UplinkMessageConsumer {
-	return &UplinkMessageConsumer{
-		ctx:    ctx,
-		idt:    idt,
-		logger: logger,
-		ds:     ds,
-	}
+// NewUplinkMessageConsumer builds a consumer for the uplink message topic.
+func NewUplinkMessageConsumer(ctx context.Context, ds store.IStore, idt IdempotentChecker) *UplinkMessageConsumer {
+	return &UplinkMessageConsumer{ctx: ctx, idt: idt, ds: ds}
 }
 
+// Consume decodes one Kafka record and stores the interaction.
 func (l *UplinkMessageConsumer) Consume(elem any) error {
-	val := elem.(kafka.Message)
-
-	var msg *types.UplinkMsgRequest
-	err := json.Unmarshal(val.Value, &msg)
-	if err != nil {
-		log.C(l.ctx).Errorf("Failed to unmarshal message: %v, value: %s", err, string(val.Value))
-		return err
+	val, ok := elem.(kafka.Message)
+	if !ok {
+		return fmt.Errorf("mqs: unexpected message type %T", elem)
 	}
 
-	log.C(l.ctx).Infof("Uplink message consumed: %v", msg)
-	return l.handleSmsRequest(l.ctx, msg)
+	var msg types.UplinkMsgRequest
+	if err := json.Unmarshal(val.Value, &msg); err != nil {
+		return fmt.Errorf("mqs: decode uplink message: %w", err)
+	}
+
+	return l.handleSmsRequest(l.ctx, &msg)
 }
 
 func (l *UplinkMessageConsumer) handleSmsRequest(ctx context.Context, msg *types.UplinkMsgRequest) error {
-
-	if !l.idt.Check(ctx, msg.RequestId) {
-		log.C(ctx).Errorf("Idempotent token check failed: %v", errors.New("idempotent token is invalid"))
-		return errors.New("idempotent token is invalid")
-	}
-	log.C(ctx).Infof("Checking for existing interaction records for mobile: %v", msg.PhoneNumber)
-
-	filter := make(map[string]any)
-	filter["mobile"] = msg.PhoneNumber
-	filter["content"] = msg.Content
-	filter["receive_time"] = msg.SendTime
-	count, _, _ := l.ds.Interactions().List(ctx, meta.WithFilter(filter))
-	if count > 0 {
-		log.C(ctx).Infof("Interaction record already exists for mobile: %v", msg.PhoneNumber)
-	}
-
-	var interactionM model.InteractionM
-	interactionM.InteractionID = uuid.New().String()
-	interactionM.Mobile = msg.PhoneNumber
-	interactionM.Content = msg.Content
-	interactionM.Param = msg.DestCode
-	interactionM.Provider = "AILIYUN"
-	log.C(ctx).Infof("Creating new interaction record: %v", interactionM)
-
-	err := l.ds.Interactions().Create(ctx, &interactionM)
+	owned, err := l.idt.Check(ctx, msg.RequestId)
 	if err != nil {
-		log.C(ctx).Errorf("Failed to create interaction record: %v", err)
 		return err
 	}
-	log.C(ctx).Infof("Interaction record created successfully: %v", interactionM.InteractionID)
+	if !owned {
+		log.C(ctx).Infow("duplicate uplink skipped", "requestId", msg.RequestId)
+		return nil
+	}
 
-	// todo 具体交互内容
+	filter := map[string]any{
+		"mobile":       msg.PhoneNumber,
+		"content":      msg.Content,
+		"receive_time": msg.SendTime,
+	}
+	count, _, err := l.ds.Interactions().List(ctx, meta.WithFilter(filter))
+	if err != nil {
+		return fmt.Errorf("mqs: look up interaction: %w", err)
+	}
+	if count > 0 {
+		log.C(ctx).Infow("uplink already recorded", "mobile", msg.PhoneNumber)
+		return nil
+	}
+
+	interaction := &model.InteractionM{
+		InteractionID: uuid.NewString(),
+		Mobile:        msg.PhoneNumber,
+		Content:       msg.Content,
+		Param:         msg.DestCode,
+		Provider:      "AILIYUN",
+	}
+	if err := l.ds.Interactions().Create(ctx, interaction); err != nil {
+		return fmt.Errorf("mqs: create interaction: %w", err)
+	}
+
+	log.C(ctx).Infow("uplink recorded", "interactionId", interaction.InteractionID)
 	return nil
 }

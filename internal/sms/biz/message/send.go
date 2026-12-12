@@ -4,131 +4,200 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/ashwinyue/monster/internal/sms/model"
-	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/pkg/id"
-	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/jinzhu/copier"
+	"fmt"
+	"strings"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
 	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
+	"github.com/ashwinyue/monster/pkg/id"
+	"github.com/ashwinyue/monster/pkg/log"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
+	"github.com/ashwinyue/monster/internal/sms/checker"
+	"github.com/ashwinyue/monster/internal/sms/model"
+	"github.com/ashwinyue/monster/internal/sms/types"
 )
 
-// Send is responsible for sending messages based on the request.
+// Send validates a message against the template's rate-limit rules, issues a
+// verification code when the template requires one, and hands the message to
+// the async pipeline. It only reports success once the message is queued.
 func (b *messageBiz) Send(ctx context.Context, rq *v1.SendMessageRequest) error {
-	log.C(ctx).Infof("Starting message send process for request: %v", rq)
-
-	tm := b.getTemplate(ctx, rq.TemplateCode)
-	if tm == nil {
-		log.C(ctx).Errorf("Template not found for template code: %s", rq.TemplateCode)
-		return errors.New("template not found")
-	}
-	log.C(ctx).Infof("Template found: %v", tm)
-
-	cfgList := b.getCfgList(ctx, rq.TemplateCode)
-	if len(cfgList) == 0 {
-		log.C(ctx).Errorf("No configurations found for template code: %s", rq.TemplateCode)
-		return errors.New("no configurations found")
-	}
-	log.C(ctx).Infof("Configurations found: %v", cfgList)
-	err := b.rule.CheckRules(ctx, cfgList)
+	tm, err := b.template(ctx, rq.TemplateCode)
 	if err != nil {
-		log.C(ctx).Errorf("Rule check failed: %v", err)
-		b.log(rq, err, tm)
 		return err
 	}
-	log.C(ctx).Infof("Rules checked successfully")
+
+	cfgList, err := b.configurations(ctx, rq.TemplateCode)
+	if err != nil {
+		return err
+	}
+
+	if err := b.rule.CheckRules(ctx, &checker.Request{
+		Mobile:       rq.Mobile,
+		TemplateCode: rq.TemplateCode,
+	}, cfgList); err != nil {
+		b.recordFailure(ctx, rq, tm, err)
+		return err
+	}
+
 	if tm.Type == types.VerificationMessage {
-		rq.Code = id.RandomNumeric(6)
-		key := types.WrapperCode(rq.TemplateCode, rq.Code)
-		b.rds.Set(ctx, key, rq.Code, time.Hour*24)
-		log.C(ctx).Infof("Verification code set: %s", key)
+		code, err := id.RandomNumeric(6)
+		if err != nil {
+			return err
+		}
+		key := types.WrapperCode(rq.TemplateCode, rq.Mobile)
+		if err := b.rds.Set(ctx, key, code, types.CodeTTL).Err(); err != nil {
+			return fmt.Errorf("send: cache verification code: %w", err)
+		}
+		rq.Code = code
 	}
 
-	var templateMsgRequest types.TemplateMsgRequest
-	templateMsgRequest.RequestId = b.idt.Token(ctx)
-	_ = copier.Copy(&templateMsgRequest, rq)
-	err = b.logger.WriteMessage(ctx, &templateMsgRequest, tm.Type)
+	requestID, err := b.idt.Token(ctx)
 	if err != nil {
-		log.C(ctx).Errorf("Failed to write message to logger: %v", err)
-		b.log(rq, err, tm)
 		return err
 	}
-	log.C(ctx).Infof("Message sent successfully")
+	if requestID == "" {
+		log.C(ctx).Warnw("idempotency is disabled because redis is not configured")
+	}
+
+	msg := types.TemplateMsgRequest{
+		PhoneNumber:  rq.Mobile,
+		SendTime:     time.Now().Format(time.RFC3339),
+		Content:      tm.Content,
+		SignName:     firstNonEmpty(rq.Brand, tm.Sign),
+		RequestId:    requestID,
+		TemplateCode: tm.TemplateCode,
+		TemplateID:   tm.ID,
+		Providers:    splitList(tm.Providers),
+	}
+	if err := b.logger.WriteMessage(ctx, &msg, tm.Type); err != nil {
+		b.recordFailure(ctx, rq, tm, err)
+		return fmt.Errorf("send: enqueue message: %w", err)
+	}
+
 	return nil
 }
 
-func (b *messageBiz) getTemplate(ctx context.Context, templateCode string) *model.TemplateM {
-	log.C(ctx).Infof("Fetching template for templateCode: %s", templateCode)
+// template loads a template through the cache-aside pattern. Cache failures are
+// degraded to a database read; database and corruption errors are returned so
+// the caller never mistakes "unknown" for "missing".
+func (b *messageBiz) template(ctx context.Context, templateCode string) (*model.TemplateM, error) {
+	key := types.WrapperTemplate(templateCode)
 
-	cache, _ := b.rds.Get(ctx, types.WrapperTemplate(templateCode)).Result()
-	if cache != "" {
+	cached, err := b.rds.Get(ctx, key).Result()
+	switch {
+	case err == nil:
 		tm := &model.TemplateM{}
-		if err := json.Unmarshal([]byte(cache), tm); err != nil {
-			log.C(ctx).Errorf("Error unmarshalling cache data for templateCode: %s, error: %v", templateCode, err)
-			return nil
+		if uerr := json.Unmarshal([]byte(cached), tm); uerr == nil {
+			return tm, nil
 		}
-
-		log.C(ctx).Infof("Template fetched from cache for templateCode: %s", templateCode)
-		return tm
+		log.C(ctx).Warnf("send: dropping corrupt cache entry %s", key)
+		if derr := b.rds.Del(ctx, key).Err(); derr != nil {
+			log.C(ctx).Warnf("send: delete corrupt cache entry %s: %v", key, derr)
+		}
+	case errors.Is(err, redis.Nil):
+		// Cache miss: fall through to the database.
+	default:
+		log.C(ctx).Warnf("send: read cache %s: %v (falling back to db)", key, err)
 	}
 
-	filters := map[string]any{"template_code": templateCode}
-	tm, _ := b.ds.Templates().Fetch(ctx, filters)
-	if tm != nil {
-		marshal, _ := json.Marshal(tm)
-		b.rds.Set(ctx, types.WrapperTemplate(tm.TemplateCode), marshal, time.Hour*24)
-		log.C(ctx).Infof("Template fetched from database and cached for templateCode: %s", templateCode)
-		return tm
+	tm, err := b.ds.Templates().Fetch(ctx, map[string]any{"template_code": templateCode})
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errno.ErrTemplateNotFound
+		}
+		return nil, fmt.Errorf("send: fetch template %q: %w", templateCode, err)
 	}
 
-	log.C(ctx).Warnf("Template not found for templateCode: %s", templateCode)
-	return nil
+	if payload, merr := json.Marshal(tm); merr != nil {
+		log.C(ctx).Warnf("send: marshal template %q: %v", templateCode, merr)
+	} else if serr := b.rds.Set(ctx, key, payload, types.LimitLeftTime).Err(); serr != nil {
+		log.C(ctx).Warnf("send: cache template %q: %v", templateCode, serr)
+	}
+
+	return tm, nil
 }
 
-func (b *messageBiz) getCfgList(ctx context.Context, templateCode string) []*model.ConfigurationM {
-	log.C(ctx).Infof("Fetching configurations for template code: %s", templateCode)
+// configurations returns the rate-limit rows for a template, using the same
+// cache-aside policy as template().
+func (b *messageBiz) configurations(ctx context.Context, templateCode string) ([]*model.ConfigurationM, error) {
+	key := types.WrapperTemplateCfg(templateCode)
 
-	cache, _ := b.rds.Get(ctx, types.WrapperTemplateCfg(templateCode)).Result()
-	if cache != "" {
-		var cfgList []*model.ConfigurationM
-		if err := json.Unmarshal([]byte(cache), &cfgList); err != nil {
-			log.C(ctx).Errorf("Error unmarshalling cache data for configurations of template code: %s, error: %v", templateCode, err)
-			return nil
+	cached, err := b.rds.Get(ctx, key).Result()
+	switch {
+	case err == nil:
+		var list []*model.ConfigurationM
+		if uerr := json.Unmarshal([]byte(cached), &list); uerr == nil {
+			return list, nil
 		}
-
-		log.C(ctx).Infof("Configurations fetched from cache for template code: %s", templateCode)
-		return cfgList
+		log.C(ctx).Warnf("send: dropping corrupt cache entry %s", key)
+		if derr := b.rds.Del(ctx, key).Err(); derr != nil {
+			log.C(ctx).Warnf("send: delete corrupt cache entry %s: %v", key, derr)
+		}
+	case errors.Is(err, redis.Nil):
+		// Cache miss.
+	default:
+		log.C(ctx).Warnf("send: read cache %s: %v (falling back to db)", key, err)
 	}
 
-	_, list, _ := b.ds.Configurations().List(ctx, templateCode)
-	if len(list) <= 0 {
-		log.C(ctx).Warnf("No configurations found for template code: %s", templateCode)
-		return nil
+	_, list, err := b.ds.Configurations().List(ctx, templateCode)
+	if err != nil {
+		return nil, fmt.Errorf("send: list configurations for %q: %w", templateCode, err)
+	}
+	if len(list) == 0 {
+		return nil, errno.ErrConfigurationNotFound
 	}
 
-	marshal, _ := json.Marshal(list)
-	b.rds.Set(ctx, types.WrapperTemplateCfg(templateCode), marshal, time.Hour*24)
-	log.C(ctx).Infof("Configurations fetched from database and cached for template code: %s", templateCode)
-	return list
+	if payload, merr := json.Marshal(list); merr != nil {
+		log.C(ctx).Warnf("send: marshal configurations %q: %v", templateCode, merr)
+	} else if serr := b.rds.Set(ctx, key, payload, types.LimitLeftTime).Err(); serr != nil {
+		log.C(ctx).Warnf("send: cache configurations %q: %v", templateCode, serr)
+	}
+
+	return list, nil
 }
 
-func (b *messageBiz) log(rq *v1.SendMessageRequest, err error, m *model.TemplateM) {
-	hm := model.HistoryM{
+// recordFailure writes a history row so rejected or failed sends stay auditable.
+func (b *messageBiz) recordFailure(ctx context.Context, rq *v1.SendMessageRequest, tm *model.TemplateM, cause error) {
+	history := &model.HistoryM{
 		Mobile:            maskPhone(rq.Mobile),
 		SendTime:          time.Now(),
 		Status:            types.ErrorStatus,
-		Message:           err.Error(),
-		Content:           m.Content,
-		MessageTemplateID: m.ID,
+		Message:           cause.Error(),
+		Content:           tm.Content,
+		MessageTemplateID: tm.ID,
 	}
-	b.logger.WriterHistory(&hm)
+	if err := b.logger.WriterHistory(ctx, history); err != nil {
+		log.Errorw(err, "Failed to record failed message history")
+	}
 }
 
 func maskPhone(phone string) string {
 	if len(phone) < 8 {
 		return phone
 	}
-	mask := "****"
-	return phone[:3] + mask + phone[7:]
+	return phone[:3] + "****" + phone[7:]
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func splitList(value string) []string {
+	if value == "" {
+		return nil
+	}
+	parts := strings.Split(value, ",")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts
 }

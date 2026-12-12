@@ -1,0 +1,19 @@
+version: v2
+modules:
+  - path: api/proto
+    name: buf.build/ashwinyue/monster
+# Standard protos (google/api, google/protobuf, validate) are pulled from the
+# Buf Schema Registry on demand instead of being vendored under third_party/.
+# Add a dep here only when a .proto actually imports it.
+lint:
+  use:
+    - STANDARD
+  except:
+    # The existing wire API keeps its historical names; renaming them would
+    # break generated Go callers for no functional gain.
+    - SERVICE_SUFFIX
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+breaking:
+  use:
+    - FILE

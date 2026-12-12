@@ -26,7 +26,7 @@ type Options struct {
 	HTTPOptions  *genericoptions.HTTPOptions  `json:"http" mapstructure:"http"`
 	TLSOptions   *genericoptions.TLSOptions   `json:"tls" mapstructure:"tls"`
 	MySQLOptions *genericoptions.MySQLOptions `json:"mysql" mapstructure:"mysql"`
-	//Redis options for configuring Redis related options.
+	// Redis options for configuring Redis related options.
 	RedisOptions *genericoptions.RedisOptions `json:"redis" mapstructure:"redis"`
 	// Kafka options for configuring Kafka related options.
 	CommonKafkaOptions  *genericoptions.KafkaOptions `json:"commonKafka" mapstructure:"commonKafka"`
@@ -35,6 +35,7 @@ type Options struct {
 	MonitorKafkaOptions *genericoptions.KafkaOptions `json:"monitorKafka" mapstructure:"monitorKafka"`
 	Log                 *log.Options                 `json:"log" mapstructure:"log"`
 	AliyunSmsOptions    *ailiyun.SmsOptions          `json:"ailiyun" mapstructure:"ailiyun"`
+	UserCenterAddr      string                       `json:"userCenterAddr" mapstructure:"userCenterAddr"`
 }
 
 // NewOptions returns initialized Options.
@@ -51,6 +52,7 @@ func NewOptions() *Options {
 		MonitorKafkaOptions: genericoptions.NewKafkaOptions(),
 		Log:                 log.NewOptions(),
 		AliyunSmsOptions:    &ailiyun.NewOptions().SmsOptions,
+		UserCenterAddr:      "127.0.0.1:3380",
 	}
 
 	return o
@@ -79,7 +81,7 @@ func (o *Options) Flags() (fss cliflag.NamedFlagSets) {
 // Complete completes all the required options.
 func (o *Options) Complete() error {
 
-	//_ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
+	// _ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
 	return nil
 }
 
@@ -112,6 +114,7 @@ func (o *Options) ApplyTo(c *sms.Config) error {
 	c.UplinkMessageKqOptions = o.UplinkKafkaOptions
 	c.MonitorKafkaOptions = o.MonitorKafkaOptions
 	c.AiliyunSmsOptions = o.AliyunSmsOptions
+	c.UserCenterAddr = o.UserCenterAddr
 	return nil
 }
 

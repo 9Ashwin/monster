@@ -29,6 +29,9 @@ type messageBiz struct {
 var _ IBiz = (*messageBiz)(nil)
 
 // New returns a new instance of messageBiz.
-func New(ds store.IStore, logger *writer.Writer, rds *redis.Client, idt *idempotent.Idempotent) *messageBiz {
-	return &messageBiz{ds: ds, logger: logger, rds: rds, idt: idt}
+func New(ds store.IStore, logger *writer.Writer, rds *redis.Client, idt *idempotent.Idempotent, rule *checker.RuleFactory) *messageBiz {
+	if rule == nil {
+		panic("message: nil rule factory")
+	}
+	return &messageBiz{ds: ds, logger: logger, rds: rds, idt: idt, rule: rule}
 }

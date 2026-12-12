@@ -2,48 +2,39 @@ package checker
 
 import (
 	"context"
+	"fmt"
+
 	"github.com/ashwinyue/monster/internal/pkg/errno"
-	"github.com/ashwinyue/monster/internal/sms/store"
 	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/redis/go-redis/v9"
-	"time"
 )
 
+// MessageCountForTemplateRule caps how many messages a template may send
+// within the counter's lifetime (24h).
 type MessageCountForTemplateRule struct {
-	DS  store.IStore
-	RDS *redis.Client
+	rds Redis
 }
 
-func NewMessageCountForTemplateRule(DS store.IStore, RDS *redis.Client) *MessageCountForTemplateRule {
-	return &MessageCountForTemplateRule{DS: DS, RDS: RDS}
+// NewMessageCountForTemplateRule builds the per-template counter rule.
+func NewMessageCountForTemplateRule(rds Redis) *MessageCountForTemplateRule {
+	return &MessageCountForTemplateRule{rds: rds}
 }
 
 var _ Rule = (*MessageCountForTemplateRule)(nil)
 
-// isValid verifies if the message count for a given template code is within the allowed limit.
 func (m *MessageCountForTemplateRule) isValid(ctx context.Context, rq *Request) error {
-
-	start := time.Now().Unix()
 	key := types.WrapperTemplateCount(rq.TemplateCode)
-	sentCount, err := m.RDS.Incr(ctx, key).Result()
-	if err != nil {
-		log.Errorf("Failed to increment count for key: %s, error: %v", key, err)
-		return err
-	}
 
+	sentCount, err := m.rds.Incr(ctx, key).Result()
+	if err != nil {
+		return fmt.Errorf("checker: increment %s: %w", key, err)
+	}
 	if sentCount == 1 {
-		err = m.RDS.Expire(ctx, key, types.LimitLeftTime).Err()
-		if err != nil {
-			// 处理错误
-			log.Errorf("Error setting expiration for key: %v", err)
+		if err := m.rds.Expire(ctx, key, types.LimitLeftTime).Err(); err != nil {
+			return fmt.Errorf("checker: set ttl for %s: %w", key, err)
 		}
 	}
-	log.C(ctx).Infof("Template times checker took %d seconds", time.Now().Unix()-start)
 
-	isValid := sentCount <= rq.LimitValue
-	if !isValid {
-		log.Errorf("Exceed limit for this template: %v", rq.TemplateCode)
+	if sentCount > rq.LimitValue {
 		return errno.ErrTemplateCount
 	}
 	return nil

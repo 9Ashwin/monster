@@ -2,17 +2,28 @@ package interaction
 
 import (
 	"context"
-	"github.com/ashwinyue/monster/internal/sms/types"
+	"strconv"
+
 	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
-	"github.com/jinzhu/copier"
+
+	"github.com/ashwinyue/monster/internal/sms/types"
 )
 
-// AILIYUNUplink processes uplink messages received from AILIYUN and logs them.
+// AILIYUNUplink forwards uplink messages received from AILIYUN to the queue.
 func (b *interactionBiz) AILIYUNUplink(ctx context.Context, rq *v1.AILIYUNUplinkListRequest) error {
 	for _, item := range rq.AILIYUNCallbackList {
-		var msgRequest types.UplinkMsgRequest
-		_ = copier.Copy(msgRequest, item)
-		b.logger.WriteUplinkMessage(ctx, &msgRequest)
+		msg := types.UplinkMsgRequest{
+			PhoneNumber: item.PhoneNumber,
+			SendTime:    item.SendTime,
+			Content:     item.Content,
+			SignName:    item.SignName,
+			DestCode:    item.DestCode,
+			RequestId:   item.RequestId,
+		}
+		if seq, err := strconv.ParseInt(item.SequenceId, 10, 64); err == nil {
+			msg.SequenceId = seq
+		}
+		b.logger.WriteUplinkMessage(ctx, &msg)
 	}
 
 	return nil

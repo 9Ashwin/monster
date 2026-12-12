@@ -5,7 +5,7 @@
 
 package v1
 
-// CreateUserRequest 指定了 `POST /v1/users` 接口的请求参数.
+// CreateUserRequest is the body of `POST /v1/user`.
 type CreateUserRequest struct {
 	Username string `json:"username" valid:"alphanum,required,stringlength(1|255)"`
 	Password string `json:"password" valid:"required,stringlength(6|18)"`
@@ -18,13 +18,13 @@ type CreateUserResponse struct {
 	UserID int64 `json:"userId"`
 }
 
-// LoginRequest 指定了 `POST /login` 接口的请求参数.
+// LoginRequest is the body of `POST /login`.
 type LoginRequest struct {
 	Username string `json:"username" valid:"alphanum,required,stringlength(1|255)"`
 	Password string `json:"password" valid:"required,stringlength(6|18)"`
 }
 
-// LoginResponse 指定了 `POST /login` 接口的返回参数.
+// LoginResponse is returned by `POST /login`.
 type LoginResponse struct {
 	Token string `json:"token"`
 }
@@ -35,23 +35,23 @@ type GetUserRequest struct {
 }
 
 type DeleteUserRequest struct {
-	Username int64 `json:"username"`
+	Username string `json:"username"`
 }
 
-// ChangePasswordRequest 指定了 `POST /v1/users/{name}/change-password` 接口的请求参数.
+// ChangePasswordRequest is the body of `PUT /v1/user/{name}/change-password`.
 type ChangePasswordRequest struct {
 
-	// 旧密码.
+	// OldPassword is the current password.
 	OldPassword string `json:"oldPassword" valid:"required,stringlength(6|18)"`
 
-	// 新密码.
+	// NewPassword replaces the current password.
 	NewPassword string `json:"newPassword" valid:"required,stringlength(6|18)"`
 }
 
-// GetUserResponse 指定了 `GET /v1/users/{name}` 接口的返回参数.
+// GetUserResponse is returned by `GET /v1/user/{name}`.
 type GetUserResponse UserInfo
 
-// UserInfo 指定了用户的详细信息.
+// UserInfo is the public view of a user.
 type UserInfo struct {
 	Username  string `json:"username"`
 	Nickname  string `json:"nickname"`
@@ -67,16 +67,16 @@ type ListUserRequest struct {
 	Limit  int64 `form:"limit"`
 }
 
-// ListUserResponse 指定了 `GET /v1/users` 接口的返回参数.
+// ListUserResponse is returned by `GET /v1/user`.
 type ListUserResponse struct {
 	TotalCount int64       `json:"totalCount"`
 	Users      []*UserInfo `json:"users"`
 }
 
-// UpdateUserRequest 指定了 `PUT /v1/users/{name}` 接口的请求参数.
+// UpdateUserRequest is the body of `PUT /v1/user/{name}`.
 type UpdateUserRequest struct {
-	// 带星号表示可选类型
-	// 不带表示必填字段
+	// Pointer fields are optional; nil leaves the value unchanged.
+
 	Username string  `json:"username" valid:"stringlength(1|255)"`
 	Nickname *string `json:"nickname" valid:"stringlength(1|255)"`
 	Email    *string `json:"email" valid:"email"`

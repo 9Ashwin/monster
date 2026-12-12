@@ -72,12 +72,9 @@ func (ds *datastore) FakeDB(ctx context.Context) *gorm.DB { return nil }
 // TX starts a transaction using the main DB context
 // and passes the transactional context to the provided function.
 func (ds *datastore) TX(ctx context.Context, fn func(ctx context.Context) error) error {
-	return ds.core.WithContext(ctx).Transaction(
-		func(tx *gorm.DB) error {
-			ctx = context.WithValue(ctx, transactionKey{}, tx)
-			return fn(ctx)
-		},
-	)
+	return ds.core.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return fn(context.WithValue(ctx, transactionKey{}, tx))
+	})
 }
 
 // Users returns an initialized instance of UserStore.

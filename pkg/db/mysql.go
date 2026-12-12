@@ -48,7 +48,7 @@ func NewMySQL(opts *MySQLOptions) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	// 返回mysql的db实例，以便后续设置参数
+	// Return the DB handle so the caller can tune pool settings.
 	sqlDB, err := db.DB()
 	if err != nil {
 		return nil, err
@@ -63,7 +63,6 @@ func NewMySQL(opts *MySQLOptions) (*gorm.DB, error) {
 	// SetMaxIdleConns sets the maximum number of connections in the idle connection pool.
 	sqlDB.SetMaxIdleConns(opts.MaxIdleConnections)
 
-	//db.AutoMigrate()
 	return db, nil
 }
 

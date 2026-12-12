@@ -1,31 +1,34 @@
-# monster-usercenter 服务配置文件
+# monster-usercenter service configuration
 
 http:
-  addr: 127.0.0.1:9090 # HTTP/HTTPS 服务监听地址
+  addr: 127.0.0.1:9090 # HTTP/HTTPS listen address
 grpc:
-  addr: 127.0.0.1:3380 # gRPC 服务监听地址
+  addr: 127.0.0.1:3380 # gRPC listen address
 tls:
-  use-tls: false # 是否启用 TLS
-  cert:  # TLS 证书路径
-  key:  # TLS 私钥路径
+  use-tls: false # enable TLS
+  cert:  # TLS certificate path
+  key:  # TLS private key path
 mysql:
-  host: 127.0.0.1:3306 # 数据库主机地址
-  database: monster # 数据库名称
-  username: monster # 数据库用户名
-  password: monster-dev-password # 数据库密码
-  log-level: 1 # 数据库日志级别，1 为最低，4 为最高
+  host: 127.0.0.1:3306 # database address
+  database: monster # database name
+  username: monster # database user
+  password: monster-dev-password # database password
+  log-level: 1 # database log level (1 lowest, 4 highest)
 redis:
-  addr: 127.0.0.1:6379 # Redis 地址
-  database: 0 # Redis 数据库索引
-  password: monster-dev-password # Redis 密码
+  addr: 127.0.0.1:6379 # Redis address
+  database: 0 # Redis database index
+  password: monster-dev-password # Redis password
 
+jwt:
+  key: monster-dev-jwt-key-change-me # override with MONSTER_JWT_KEY in production
+  expired: 2h # token lifetime
 log:
-    level: debug # 日志级别，优先级从低到高依次为：debug, info, warn, error, dpanic, panic, fatal。
-    format: console # 支持的日志输出格式，目前支持 console 和 json 两种。console 其实就是 text 格式。
-    enable-color: true # 是否开启颜色输出，true: 是，false: 否
-    disable-caller: true # 是否开启 caller，如果开启会在日志中显示调用日志所在的文件、函数和行号
-    disable-stacktrace: false # 是否再 panic 及以上级别禁止打印堆栈信息
-    output-paths: stdout # 多个输出，逗号分开。stdout：标准输出，
+    level: debug # log level; priorities: debug, info, warn, error, dpanic, panic, fatal
+    format: console # log format: console (text) or json
+    enable-color: true # enable ANSI colors in console output
+    disable-caller: true # include caller file/function/line
+    disable-stacktrace: false # disable stack traces at panic level and above
+    output-paths: stdout # output paths, comma separated (stdout for console)
 health:
   enable-http-profiler: false
   check-path: /health

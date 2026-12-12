@@ -3,36 +3,28 @@ package provider
 import (
 	"context"
 	"fmt"
+
 	dysmsapi "github.com/alibabacloud-go/dysmsapi-20170525/v2/client"
 	"github.com/alibabacloud-go/tea/tea"
-	"github.com/ashwinyue/monster/internal/sms/model"
 	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/ashwinyue/monster/pkg/log"
 	ailiyunoptions "github.com/ashwinyue/monster/pkg/sdk/ailiyun"
-	"github.com/redis/go-redis/v9"
-	"strconv"
-	"time"
 )
 
 // AILIYUNProvider is a struct represents a sms provider.
 type AILIYUNProvider struct {
 	typ    types.ProviderType
-	rds    *redis.Client
-	logger *writer.Writer
 	client *dysmsapi.Client
 }
 
 // NewAILIYUNProvider returns a new provider for aili cloud sms.
-func NewAILIYUNProvider(typ types.ProviderType, rds *redis.Client, logger *writer.Writer, ailiyunSmsOptions *ailiyunoptions.SmsOptions) *AILIYUNProvider {
+func NewAILIYUNProvider(typ types.ProviderType, ailiyunSmsOptions *ailiyunoptions.SmsOptions) *AILIYUNProvider {
 	client, err := ailiyunSmsOptions.NewSmsClient()
 	if err != nil {
 		panic("unknown provider")
 	}
 	return &AILIYUNProvider{
 		typ:    typ,
-		rds:    rds,
-		logger: logger,
 		client: client,
 	}
 }
@@ -41,65 +33,40 @@ func (p *AILIYUNProvider) Type() types.ProviderType {
 	return p.typ
 }
 
-// Send creates a sms client and sends sms by aili cloud.
+// Send sends an SMS through Aliyun. It is pure I/O: history recording is owned
+// by the consumer so a send attempt is recorded exactly once.
 func (p *AILIYUNProvider) Send(ctx context.Context, rq *types.TemplateMsgRequest) (TemplateMsgResponse, error) {
-	log.C(ctx).Infof("Preparing to send SMS via AILIYUN for phone number: %v", rq.PhoneNumber)
-
-	log.C(ctx).Infof("Created AILIYUN SMS client, preparing request")
-	history := model.HistoryM{
-		ID:                0,
-		MessageID:         "",
-		MessageTemplateID: 0,
-		Mobile:            rq.PhoneNumber,
-		Content:           rq.Content,
-		SendTime:          time.Now(),
-		Status:            "FAIL",
-		Report:            "",
-		CreatedAt:         time.Now(),
-		UpdatedAt:         time.Now(),
-	}
+	log.C(ctx).Infof("Sending SMS via AILIYUN to %s", maskPhone(rq.PhoneNumber))
 
 	sendReq := &dysmsapi.SendSmsRequest{
 		PhoneNumbers:  new(rq.PhoneNumber),
 		SignName:      new(rq.SignName),
-		TemplateCode:  new(strconv.FormatInt(rq.TemplateCode, 10)),
+		TemplateCode:  new(rq.TemplateCode),
 		TemplateParam: new(rq.Content),
 	}
 
 	sendResp, err := p.client.SendSms(sendReq)
-
 	if err != nil {
-		log.C(ctx).Errorf("Failed to send SMS via AILIYUN: %v", err)
-		p.logger.WriterHistory(&history)
-
-		return TemplateMsgResponse{}, err
+		return TemplateMsgResponse{}, fmt.Errorf("ailiyun: send sms: %w", err)
 	}
-	log.C(ctx).Infof("Received response from AILIYUN, checking status code")
-
 	if tea.Int32Value(sendResp.StatusCode) != 200 {
-		log.C(ctx).Errorf("Non-200 status code received from AILIYUN: %v", sendResp.StatusCode)
-		p.logger.WriterHistory(&history)
-
-		return TemplateMsgResponse{}, fmt.Errorf("non-200 status code: %v", sendResp.StatusCode)
+		return TemplateMsgResponse{}, fmt.Errorf("ailiyun: non-200 status code: %d", tea.Int32Value(sendResp.StatusCode))
+	}
+	if sendResp.Body == nil {
+		return TemplateMsgResponse{}, fmt.Errorf("ailiyun: empty response body")
 	}
 
-	id := *sendResp.Body.BizId
-	history.MessageID = id
-	history.Status = "SUC"
+	return TemplateMsgResponse{
+		Code:      tea.StringValue(sendResp.Body.Code),
+		Message:   tea.StringValue(sendResp.Body.Message),
+		BizId:     tea.StringValue(sendResp.Body.BizId),
+		RequestId: tea.StringValue(sendResp.Body.RequestId),
+	}, nil
+}
 
-	log.C(ctx).Infof("Recording history for message ID: %v", id)
-
-	p.logger.WriterHistory(&history)
-
-	log.C(ctx).Infof("SMS sent successfully via AILIYUN, preparing response")
-
-	response := TemplateMsgResponse{
-		Code:      *sendResp.Body.Code,
-		Message:   *sendResp.Body.Message,
-		BizId:     *sendResp.Body.BizId,
-		RequestId: *sendResp.Body.RequestId,
+func maskPhone(phone string) string {
+	if len(phone) < 8 {
+		return phone
 	}
-	log.C(ctx).Infof("Returning response from AILIYUN: %v", response)
-
-	return response, nil
+	return phone[:3] + "****" + phone[7:]
 }

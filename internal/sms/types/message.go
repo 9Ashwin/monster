@@ -20,12 +20,23 @@ const (
 	ProviderTypeDummy  ProviderType = "dummy"
 )
 
+// History statuses written to sms_history.
 const (
-	ErrorStatus = "ERROR"
+	StatusPending = "PENDING"
+	StatusSuccess = "SUCCESS"
+	StatusFailed  = "FAILED"
+	ErrorStatus   = "ERROR"
 )
 
 const (
+	// LimitLeftTime is the lifetime of all rate-limit counters.
 	LimitLeftTime = time.Hour * 24
+
+	// CodeTTL is how long a verification code stays valid.
+	CodeTTL = 5 * time.Minute
+
+	// MaxVerifyAttempts caps wrong guesses per issued code before it is burnt.
+	MaxVerifyAttempts = 5
 )
 
 const (
@@ -42,7 +53,8 @@ type TemplateMsgRequest struct {
 	DestCode     string   `json:"destCode"`
 	SequenceId   int64    `json:"sequenceId"`
 	RequestId    string   `json:"requestId"`
-	TemplateCode int64    `json:"templateCode"`
+	TemplateID   int64    `json:"templateId"`
+	TemplateCode string   `json:"templateCode"`
 	Providers    []string `json:"providers"`
 }
 
@@ -59,7 +71,7 @@ type UplinkMsgRequest struct {
 
 // WrapperTemplateCount  is used to build the key name in Redis.
 func WrapperTemplateCount(templateCode string) string {
-	return fmt.Sprintf("%s%s%s", MobileCount, DELIMITER, templateCode)
+	return fmt.Sprintf("%s%s%s", TemplateCount, DELIMITER, templateCode)
 }
 
 // WrapperTemplate  is used to build the key name in Redis.
@@ -87,7 +99,7 @@ const (
 
 // WrapperMobileCount  is used to build the key name in Redis.
 func WrapperMobileCount(templateCode, mobile string) string {
-	return fmt.Sprintf("%s%s%s%s%s", TemplateCount, DELIMITER, templateCode, DELIMITER, mobile)
+	return fmt.Sprintf("%s%s%s%s%s", MobileCount, DELIMITER, templateCode, DELIMITER, mobile)
 }
 
 // WrapperTimeInterval  is used to build the key name in Redis.

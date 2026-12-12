@@ -32,7 +32,7 @@ func (fs *FileSource) init() {
 		if err != nil {
 			log.Fatalf("FileSource failed to open the file %s", fs.fileName)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		reader := bufio.NewReader(file)
 		for {
 			l, isPrefix, err := reader.ReadLine()
@@ -86,7 +86,7 @@ func (fs *FileSink) init() {
 		if err != nil {
 			log.Fatalf("FileSink failed to open the file %s", fs.fileName)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		for elem := range fs.in {
 			_, err = file.WriteString(elem.(string))
 			if err != nil {

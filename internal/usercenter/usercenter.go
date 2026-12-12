@@ -1,6 +1,8 @@
 package usercenter
 
 import (
+	"time"
+
 	"github.com/ashwinyue/monster/internal/pkg/known"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/header"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/trace"
@@ -27,6 +29,7 @@ type Config struct {
 	Address      string
 	Accounts     map[string]string
 	JwtSecret    string
+	JwtExpire    time.Duration
 }
 
 // Complete fills in any fields not set that are required to have valid data. It's mutating the receiver.
@@ -63,7 +66,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 
 	// Copy Redis options from the configuration.
 	var redisOptions db.RedisOptions
-	value := &c.Config.RedisOptions
+	value := &c.RedisOptions
 	_ = copier.Copy(&redisOptions, value)
 
 	// Initialize the Redis database instance.
@@ -72,22 +75,30 @@ func (c completedConfig) New() (*SmsServer, error) {
 		return nil, err
 	}
 
-	// Initialize the token package with the JWT secret key.
-	token.Init(c.JwtSecret, known.XUsernameKey)
+	// Initialize the JWT signer with the configured secret and lifetime.
+	tk, err := token.New(c.JwtSecret, known.XUsernameKey, c.JwtExpire)
+	if err != nil {
+		return nil, err
+	}
 
 	// Create a business layer instance using the initialized data stores.
-	biz := biz.NewBiz(ds, rds)
+	biz := biz.NewBiz(ds, rds, tk)
 	authz, err := auth.NewAuthz(ins)
+	if err != nil {
+		return nil, err
+	}
 	srv := service.NewUserCenterService(biz, authz)
 
 	// Set the Gin mode to release for production.
 	gin.SetMode(gin.ReleaseMode)
 
-	// Create a new Gin engine.
+	// Create a new Gin engine and register middlewares before the routes they
+	// must wrap: gin only applies handlers to routes registered afterwards.
 	g := gin.New()
+	g.Use(gin.Recovery(), header.NoCache, header.Cors, header.Secure, trace.TraceID())
 
 	// Initialize routes for the Gin engine.
-	installRouters(g, srv)
+	installRouters(g, srv, authz, tk)
 
 	// Initialize the HTTP server.
 	httpsrv, err := NewHTTPServer(c.HTTPOptions, c.TLSOptions, g)
@@ -100,10 +111,6 @@ func (c completedConfig) New() (*SmsServer, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	// Define middleware for the Gin engine including recovery, no-cache, CORS, security, and trace ID.
-	mws := []gin.HandlerFunc{gin.Recovery(), header.NoCache, header.Cors, header.Secure, trace.TraceID()}
-	g.Use(mws...)
 
 	// Start the gRPC server before the HTTP server since the HTTP server might depend on it.
 	go grpcsrv.RunOrDie()

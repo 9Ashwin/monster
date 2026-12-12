@@ -55,7 +55,7 @@ loop:
 
 	log.Printf("Closing redis consumer")
 	close(rs.out)
-	rs.redisdb.Close()
+	_ = rs.redisdb.Close()
 }
 
 // Via streams data through the given flow.
@@ -104,7 +104,7 @@ func (rs *RedisSink) init() {
 	}
 
 	log.Printf("Closing redis producer")
-	rs.redisdb.Close()
+	_ = rs.redisdb.Close()
 }
 
 // In returns an input channel for receiving data.

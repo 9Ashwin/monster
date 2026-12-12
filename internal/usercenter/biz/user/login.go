@@ -3,28 +3,39 @@ package user
 import (
 	"context"
 	"errors"
+	"fmt"
+
+	"gorm.io/gorm"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 	"github.com/ashwinyue/monster/pkg/auth"
-	"github.com/ashwinyue/monster/pkg/token"
+	"github.com/ashwinyue/monster/pkg/log"
 )
 
-// Login implements the 'Login' method of the IBiz interface, handling user authentication based on the provided login request.
+// Login verifies credentials and issues a token.
+//
+// A missing user and a wrong password return the same public error so the
+// endpoint cannot be used to enumerate accounts, while infrastructure failures
+// stay distinguishable in logs and to the caller.
 func (b *userBiz) Login(ctx context.Context, rq *v1.LoginRequest) (*v1.LoginResponse, error) {
-	filters := map[string]any{"user_name": rq.Username}
-	user, err := b.ds.Users().Fetch(ctx, filters)
-
+	user, err := b.ds.Users().Fetch(ctx, map[string]any{"username": rq.Username})
 	if err != nil {
-		return nil, errors.New("old password is invalid")
-
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errno.ErrPasswordIncorrect
+		}
+		log.C(ctx).Errorw(err, "login: fetch user")
+		return nil, errno.ErrDatabaseOperation
 	}
 
 	if err := auth.Compare(user.Password, rq.Password); err != nil {
-		return nil, errors.New("old password is invalid")
+		return nil, errno.ErrPasswordIncorrect
 	}
 
-	t, err := token.Sign(rq.Username)
+	t, err := b.tk.Sign(rq.Username)
 	if err != nil {
-		return nil, errors.New("old password is invalid")
+		log.C(ctx).Errorw(err, "login: sign token")
+		return nil, fmt.Errorf("%w: %w", errno.ErrSignToken, err)
 	}
 
 	return &v1.LoginResponse{Token: t}, nil

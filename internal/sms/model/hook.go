@@ -15,6 +15,6 @@ func (t *TemplateM) BeforeCreate(tx *gorm.DB) (err error) {
 }
 
 // AfterCreate
-//func (t *TemplateM) AfterCreate(tx *gorm.DB) (err error) {
+// func (t *TemplateM) AfterCreate(tx *gorm.DB) (err error) {
 //	return tx.Save(t).Error
-//}
+// }

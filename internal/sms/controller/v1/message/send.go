@@ -19,19 +19,17 @@ func (b *Controller) Send(c *gin.Context) {
 	}
 
 	err := b.svc.SendMessage(c, &r)
+	monitor.GetMonitor().LogKpi(
+		"Template Message",
+		c.Request.Header.Get(known.TraceIDKey),
+		r.TemplateCode,
+		err == nil,
+		time.Now().UnixMilli()-start,
+	)
 	if err != nil {
 		httpStatus, code, message := errno.Decode(err)
-
-		monitor.GetMonitor().LogKpi(
-			"Template Message",
-			c.Request.Header.Get(known.TraceIDKey),
-			r.TemplateCode,
-			false,
-			time.Now().UnixMilli()-start,
-		)
 		core.WriteResponse(c, &errno.Errno{HTTP: httpStatus, Code: code, Message: message}, nil)
 		return
 	}
 	core.WriteResponse(c, errno.SmsSuccess, nil)
-
 }

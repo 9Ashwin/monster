@@ -56,8 +56,6 @@ func (w *userWatcher) Run() {
 				log.Errorw(err, "Failed to event user", "username", user.Username, "status", user.Nickname)
 				return
 			}
-
-			return
 		})
 	}
 

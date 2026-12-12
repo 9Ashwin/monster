@@ -1,6 +1,6 @@
 package errno
 
-// 第三方错误码
+// Third-party status codes.
 
 var (
 	AiliCloudSuccess = &Errno{HTTP: 200, Code: "0", Message: "suc"}
@@ -8,28 +8,28 @@ var (
 )
 
 var (
-	// OK 代表请求成功.
+	// OK means the request succeeded.
 	OK = &Errno{HTTP: 200, Code: "", Message: ""}
 
-	// InternalServerError 表示所有未知的服务器端错误.
+	// InternalServerError covers every unknown server-side failure.
 	InternalServerError = &Errno{HTTP: 500, Code: "InternalError", Message: "Internal server error."}
 
-	// ErrPageNotFound 表示路由不匹配错误.
+	// ErrPageNotFound means no route matched.
 	ErrPageNotFound = &Errno{HTTP: 404, Code: "ResourceNotFound.PageNotFound", Message: "Page not found."}
 
-	// ErrBind 表示参数绑定错误.
+	// ErrBind means the request body could not be bound.
 	ErrBind = &Errno{HTTP: 400, Code: "InvalidParameter.BindError", Message: "Error occurred while binding the request body to the struct."}
 
-	// ErrInvalidParameter 表示所有验证失败的错误.
+	// ErrInvalidParameter covers parameter validation failures.
 	ErrInvalidParameter = &Errno{HTTP: 400, Code: "InvalidParameter", Message: "Parameter verification failed."}
 
-	// ErrSignToken 表示签发 JWT Token 时出错.
+	// ErrSignToken means the JWT could not be signed.
 	ErrSignToken = &Errno{HTTP: 401, Code: "AuthFailure.SignTokenError", Message: "Error occurred while signing the JSON web token."}
 
-	// ErrTokenInvalid 表示 JWT Token 格式错误.
+	// ErrTokenInvalid means the JWT is malformed or rejected.
 	ErrTokenInvalid = &Errno{HTTP: 401, Code: "AuthFailure.TokenInvalid", Message: "Token was invalid."}
 
-	// ErrUnauthorized 表示请求没有被授权.
+	// ErrUnauthorized means the caller is not allowed to perform the request.
 	ErrUnauthorized = &Errno{HTTP: 401, Code: "AuthFailure.Unauthorized", Message: "Unauthorized."}
 
 	ErrUserAlreadyExist = &Errno{HTTP: 400, Code: "FailedOperation.UserAlreadyExist", Message: "User already exist."}
@@ -39,4 +39,15 @@ var (
 	ErrTemplateCount  = &Errno{HTTP: 400, Code: "TemplateCountFailure.ExceedLimit", Message: "Exceed limit for this template"}
 	ErrMobileCount    = &Errno{HTTP: 400, Code: "MobileCountFailure.ExceedLimit", Message: "Exceed limit for this phone"}
 	ErrTimestampCount = &Errno{HTTP: 400, Code: "TimestampCountFailure.TooFrequently", Message: "Sent message too frequently"}
+
+	ErrTemplateNotFound      = &Errno{HTTP: 404, Code: "ResourceNotFound.TemplateNotFound", Message: "Template not found."}
+	ErrConfigurationNotFound = &Errno{HTTP: 404, Code: "ResourceNotFound.ConfigurationNotFound", Message: "No rate-limit configuration for this template."}
+
+	ErrVerifyCodeNotFound     = &Errno{HTTP: 400, Code: "VerifyCode.NotFound", Message: "Verification code expired or never issued."}
+	ErrVerifyCodeIncorrect    = &Errno{HTTP: 400, Code: "VerifyCode.Incorrect", Message: "Verification code is incorrect."}
+	ErrVerifyCodeTooManyTries = &Errno{HTTP: 429, Code: "VerifyCode.TooManyAttempts", Message: "Too many verification attempts, request a new code."}
+
+	ErrUserNotFound      = &Errno{HTTP: 400, Code: "FailedOperation.UserNotFound", Message: "User not found."}
+	ErrPasswordIncorrect = &Errno{HTTP: 401, Code: "AuthFailure.PasswordIncorrect", Message: "Username or password is invalid."}
+	ErrDatabaseOperation = &Errno{HTTP: 500, Code: "InternalError.Database", Message: "Database operation failed."}
 )

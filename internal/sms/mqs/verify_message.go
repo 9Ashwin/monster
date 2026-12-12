@@ -3,25 +3,26 @@ package mqs
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"github.com/ashwinyue/monster/internal/pkg/idempotent"
-	"github.com/ashwinyue/monster/internal/sms/model"
+	"fmt"
+
+	"github.com/segmentio/kafka-go"
+
 	factory "github.com/ashwinyue/monster/internal/sms/provider"
 	"github.com/ashwinyue/monster/internal/sms/types"
 	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/segmentio/kafka-go"
-	"time"
 )
 
+// VerifyMessageConsumer delivers verification-code messages.
 type VerifyMessageConsumer struct {
 	ctx       context.Context
-	idt       *idempotent.Idempotent
+	idt       IdempotentChecker
 	logger    *writer.Writer
 	providers *factory.ProviderFactory
 }
 
-func NewVerifyMessageConsumer(ctx context.Context, providers *factory.ProviderFactory, idt *idempotent.Idempotent, logger *writer.Writer) *VerifyMessageConsumer {
+// NewVerifyMessageConsumer builds a consumer for the verification message topic.
+func NewVerifyMessageConsumer(ctx context.Context, providers *factory.ProviderFactory, idt IdempotentChecker, logger *writer.Writer) *VerifyMessageConsumer {
 	return &VerifyMessageConsumer{
 		ctx:       ctx,
 		idt:       idt,
@@ -30,69 +31,45 @@ func NewVerifyMessageConsumer(ctx context.Context, providers *factory.ProviderFa
 	}
 }
 
+// Consume decodes one Kafka record and delivers it.
 func (l *VerifyMessageConsumer) Consume(elem any) error {
-	val := elem.(kafka.Message)
-
-	var msg *types.TemplateMsgRequest
-	err := json.Unmarshal(val.Value, &msg)
-	if err != nil {
-		log.C(l.ctx).Errorf("Failed to unmarshal message: %v, value: %s", err, string(val.Value))
-		return err
+	val, ok := elem.(kafka.Message)
+	if !ok {
+		return fmt.Errorf("mqs: unexpected message type %T", elem)
 	}
-	return l.handleSmsRequest(l.ctx, msg)
 
+	var msg types.TemplateMsgRequest
+	if err := json.Unmarshal(val.Value, &msg); err != nil {
+		return fmt.Errorf("mqs: decode message: %w", err)
+	}
+	if msg.TemplateCode == "" {
+		return fmt.Errorf("mqs: message has no template code")
+	}
+
+	return l.handleSmsRequest(l.ctx, &msg)
 }
 
 func (l *VerifyMessageConsumer) handleSmsRequest(ctx context.Context, msg *types.TemplateMsgRequest) error {
-
-	if !l.idt.Check(ctx, msg.RequestId) {
-		log.C(ctx).Errorf("Idempotent token check failed: %v", errors.New("idempotent token is invalid"))
-		return errors.New("idempotent token is invalid")
+	owned, err := l.idt.Check(ctx, msg.RequestId)
+	if err != nil {
+		return err
 	}
-	log.C(ctx).Infof("Starting to process request: %v", msg.RequestId)
-
-	historyM := model.HistoryM{
-		Mobile:            msg.PhoneNumber,
-		SendTime:          time.Now(),
-		Content:           msg.Content,
-		MessageTemplateID: msg.TemplateCode,
-		Status:            "Pending",
+	if !owned {
+		log.C(ctx).Infow("duplicate message skipped", "requestId", msg.RequestId)
+		return nil
 	}
 
-	successful := false
-
-	for _, provider := range msg.Providers {
-		log.C(ctx).Infof("Processing provider: %v", provider)
-
-		providerIns, err := l.providers.GetSMSTemplateProvider(types.ProviderType(provider))
-		if err != nil {
-			continue
+	history, deliverErr := deliver(ctx, l.providers, msg)
+	if deliverErr != nil {
+		if rerr := l.idt.Release(ctx, msg.RequestId); rerr != nil {
+			log.Errorw(rerr, "failed to release idempotency token")
 		}
-		ret, err := providerIns.Send(ctx, msg)
-
-		if err != nil {
-			log.C(ctx).Errorf("Failed to send SMS via provider %v: %v", provider, err)
-			historyM.Status = "Failed"
-			historyM.Message = err.Error()
-		} else {
-			log.C(ctx).Infof("Message sent successfully via provider %v: bizId=%v", provider, ret.BizId)
-			historyM.Status = "Success"
-			historyM.MessageID = ret.BizId
-			historyM.Code = ret.Code
-			historyM.Message = ret.Message
-			successful = true
-			break
-		}
-	}
-
-	if successful {
-		historyM.Status = "Success"
 	} else {
-		historyM.Status = "Failed"
+		log.C(ctx).Infow("verification sms delivered", "requestId", msg.RequestId, "bizId", history.MessageID)
 	}
 
-	l.logger.WriterHistory(&historyM)
-	log.C(ctx).Infof("Finished processing request: %v", msg.RequestId)
-
-	return nil
+	if herr := l.logger.WriterHistory(ctx, history); herr != nil {
+		log.Errorw(herr, "failed to record sms history")
+	}
+	return deliverErr
 }

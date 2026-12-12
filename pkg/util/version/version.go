@@ -63,7 +63,7 @@ func parse(str string, semver bool) (*Version, error) {
 		}
 		num, err := strconv.ParseUint(comp, 10, 0)
 		if err != nil {
-			return nil, fmt.Errorf("illegal non-numeric version component %q in %q: %v", comp, str, err)
+			return nil, fmt.Errorf("illegal non-numeric version component %q in %q: %w", comp, str, err)
 		}
 		v.components[i] = uint(num)
 	}
@@ -117,7 +117,7 @@ func HighestSupportedVersion(versions []string) (*Version, error) {
 
 	if highestSupportedVersion == nil {
 		return nil, fmt.Errorf(
-			"could not find a highest supported version from versions (%v) reported: %+v",
+			"could not find a highest supported version from versions (%v) reported: %w",
 			versions, theErr)
 	}
 
@@ -252,7 +252,7 @@ func (v *Version) String() string {
 		if i > 0 {
 			buffer.WriteString(".")
 		}
-		buffer.WriteString(fmt.Sprintf("%d", comp))
+		fmt.Fprintf(&buffer, "%d", comp)
 	}
 	if v.preRelease != "" {
 		buffer.WriteString("-")

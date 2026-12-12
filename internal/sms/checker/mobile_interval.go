@@ -2,68 +2,53 @@ package checker
 
 import (
 	"context"
-	"errors"
-	"github.com/ashwinyue/monster/internal/pkg/errno"
-	"github.com/ashwinyue/monster/internal/sms/store"
-	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/redis/go-redis/v9"
-	"strconv"
+	"fmt"
 	"time"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
+	"github.com/ashwinyue/monster/internal/sms/types"
 )
 
+// intervalScript accepts a send only when the configured interval has elapsed
+// since the last *accepted* send, and only then moves the window forward.
+// Running the check and the write in one script keeps concurrent requests from
+// both passing and prevents rejected requests from refreshing the timestamp.
+const intervalScript = `
+local now = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local ttl = tonumber(ARGV[3])
+local last = redis.call('GET', KEYS[1])
+if last and (now - tonumber(last)) < limit then
+  return 0
+end
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ttl)
+return 1
+`
+
+// TimeIntervalForMobileRule enforces a minimum gap between two messages to the
+// same mobile number and template.
 type TimeIntervalForMobileRule struct {
-	DS  store.IStore
-	RDS *redis.Client
+	rds Redis
 }
 
-func NewTimeIntervalForMobileRule(DS store.IStore, RDS *redis.Client) *TimeIntervalForMobileRule {
-	return &TimeIntervalForMobileRule{DS: DS, RDS: RDS}
+// NewTimeIntervalForMobileRule builds the per-mobile interval rule.
+func NewTimeIntervalForMobileRule(rds Redis) *TimeIntervalForMobileRule {
+	return &TimeIntervalForMobileRule{rds: rds}
 }
 
 var _ Rule = (*TimeIntervalForMobileRule)(nil)
 
-// isValid checks if the mobile device request exceeds the specified time interval limit.
 func (m *TimeIntervalForMobileRule) isValid(ctx context.Context, rq *Request) error {
-	start := time.Now().UnixMilli()
-	key := types.WrapperTimeInterval(rq.Mobile, rq.TemplateCode)
+	key := types.WrapperTimeInterval(rq.TemplateCode, rq.Mobile)
+	now := time.Now().UnixMilli()
 
-	timeStampStr, err := m.RDS.Get(ctx, key).Result()
-	if err != nil && !errors.Is(err, redis.Nil) {
-		log.Errorf("Failed to get timestamp from Redis for key: %s, error: %v", key, err)
-		return err
-	}
-
-	if timeStampStr == "" {
-		_, err2 := m.RDS.Set(ctx, key, time.Now().UnixMilli(), 24*time.Hour).Result()
-		if err2 != nil {
-			return err
-		}
-		return nil
-	}
-
-	remainingTTL, err2 := m.RDS.TTL(ctx, key).Result()
-	if err2 != nil {
-		return err
-	}
-	_, err2 = m.RDS.Set(ctx, key, time.Now().UnixMilli(), remainingTTL).Result()
-	if err2 != nil {
-		return err
-	}
-
-	log.C(ctx).Infof("Time interval checker took %d seconds", time.Now().Unix()-start)
-
-	timeStampInt, err := strconv.ParseInt(timeStampStr, 10, 64)
+	allowed, err := m.rds.Eval(ctx, intervalScript, []string{key},
+		now, rq.LimitValue, types.LimitLeftTime.Milliseconds()).Int()
 	if err != nil {
-		return err
+		return fmt.Errorf("checker: interval check for %s: %w", key, err)
 	}
-
-	interval2 := time.Now().UnixMilli() - timeStampInt
-	isValid := interval2 >= rq.LimitValue
-	if !isValid {
-		log.Errorf("%s request too frequently!", rq.Mobile)
+	if allowed != 1 {
 		return errno.ErrTimestampCount
-
 	}
 	return nil
 }

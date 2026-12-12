@@ -2,7 +2,6 @@ package log
 
 import (
 	"github.com/spf13/pflag"
-	"go.uber.org/zap/zapcore"
 )
 
 // Options contains configuration options for logging.
@@ -24,7 +23,7 @@ type Options struct {
 // NewOptions creates a new Options object with default values.
 func NewOptions() *Options {
 	return &Options{
-		Level:       zapcore.InfoLevel.String(),
+		Level:       "info",
 		Format:      "console",
 		OutputPaths: []string{"stdout"},
 	}

@@ -22,10 +22,11 @@ var _ app.CliOptions = (*Options)(nil)
 type Options struct {
 	GRPCOptions *genericoptions.GRPCOptions `json:"grpc" mapstructure:"grpc"`
 	HTTPOptions *genericoptions.HTTPOptions `json:"http" mapstructure:"http"`
-	//TLSOptions   *genericoptions.TLSOptions     `json:"tls" mapstructure:"tls"`
+	// TLSOptions is left disabled until a TLS config is exercised end to end.
 	MySQLOptions *genericoptions.MySQLOptions `json:"mysql" mapstructure:"mysql"`
-	//Redis options for configuring Redis related options.
+	// RedisOptions configures the Redis client.
 	RedisOptions *genericoptions.RedisOptions `json:"redis" mapstructure:"redis"`
+	JwtOptions   *genericoptions.JWTOptions   `json:"jwt" mapstructure:"jwt"`
 	Log          *log.Options                 `json:"log" mapstructure:"log"`
 }
 
@@ -34,9 +35,10 @@ func NewOptions() *Options {
 	o := &Options{
 		GRPCOptions: genericoptions.NewGRPCOptions(),
 		HTTPOptions: genericoptions.NewHTTPOptions(),
-		//TLSOptions:    genericoptions.NewTLSOptions(),
+		// TLSOptions:    genericoptions.NewTLSOptions(),
 		MySQLOptions: genericoptions.NewMySQLOptions(),
 		RedisOptions: genericoptions.NewRedisOptions(),
+		JwtOptions:   genericoptions.NewJWTOptions(),
 		Log:          log.NewOptions(),
 	}
 
@@ -45,16 +47,16 @@ func NewOptions() *Options {
 
 // Flags returns flags for a specific server by section name.
 func (o *Options) Flags() (fss cliflag.NamedFlagSets) {
-	//o.GRPCOptions.AddFlags(fss.FlagSet("grpc"))
-	//o.HTTPOptions.AddFlags(fss.FlagSet("http"))
-	//o.TLSOptions.AddFlags(fss.FlagSet("tls"))
-	//o.MySQLOptions.AddFlags(fss.FlagSet("mysql"))
-	//o.Log.AddFlags(fss.FlagSet("log"))
-	//o.RedisOptions.AddFlags(fss.FlagSet("redis"))
+	// Flags are loaded from the config file for this server.
+	// o.HTTPOptions.AddFlags(fss.FlagSet("http"))
+	// o.TLSOptions.AddFlags(fss.FlagSet("tls"))
+	// o.MySQLOptions.AddFlags(fss.FlagSet("mysql"))
+	// o.Log.AddFlags(fss.FlagSet("log"))
+	// o.RedisOptions.AddFlags(fss.FlagSet("redis"))
 	// Note: the weird ""+ in below lines seems to be the only way to get gofmt to
 	// arrange these text blocks sensibly. Grrr.
-	//fs := fss.FlagSet("misc")
-	//feature.DefaultMutableFeatureGate.AddFlag(fs)
+	// fs := fss.FlagSet("misc")
+	// feature.DefaultMutableFeatureGate.AddFlag(fs)
 
 	return fss
 }
@@ -62,7 +64,7 @@ func (o *Options) Flags() (fss cliflag.NamedFlagSets) {
 // Complete completes all the required options.
 func (o *Options) Complete() error {
 
-	//_ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
+	// _ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
 	return nil
 }
 
@@ -72,11 +74,12 @@ func (o *Options) Validate() error {
 
 	errs = append(errs, o.GRPCOptions.Validate()...)
 	errs = append(errs, o.HTTPOptions.Validate()...)
-	//errs = append(errs, o.TLSOptions.Validate()...)
+	// errs = append(errs, o.TLSOptions.Validate()...)
 	errs = append(errs, o.MySQLOptions.Validate()...)
-	//errs = append(errs, o.Metrics.Validate()...)
+	// errs = append(errs, o.Metrics.Validate()...)
 	errs = append(errs, o.Log.Validate()...)
 	errs = append(errs, o.RedisOptions.Validate()...)
+	errs = append(errs, o.JwtOptions.Validate()...)
 	return utilerrors.NewAggregate(errs)
 }
 
@@ -84,9 +87,11 @@ func (o *Options) Validate() error {
 func (o *Options) ApplyTo(c *usercenter.Config) error {
 	c.GRPCOptions = o.GRPCOptions
 	c.HTTPOptions = o.HTTPOptions
-	//c.TLSOptions = o.TLSOptions
+	// c.TLSOptions = o.TLSOptions
 	c.MySQLOptions = o.MySQLOptions
 	c.RedisOptions = o.RedisOptions
+	c.JwtSecret = o.JwtOptions.Key
+	c.JwtExpire = o.JwtOptions.Expired
 	return nil
 }
 

@@ -7,10 +7,10 @@ import (
 	"github.com/ashwinyue/monster/internal/sms/biz/interaction"
 	"github.com/ashwinyue/monster/internal/sms/biz/message"
 	"github.com/ashwinyue/monster/internal/sms/biz/template"
+	"github.com/ashwinyue/monster/internal/sms/checker"
 	"github.com/ashwinyue/monster/internal/sms/store"
 	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/redis/go-redis/v9"
-	"github.com/segmentio/kafka-go"
 )
 
 // IBiz defines a set of methods for returning interfaces that the biz struct implements.
@@ -21,11 +21,11 @@ type IBiz interface {
 }
 
 type biz struct {
-	ds          store.IStore
-	rds         *redis.Client
-	idt         *idempotent.Idempotent
-	logger      *writer.Writer
-	kafkaWriter *kafka.Writer
+	ds     store.IStore
+	rds    *redis.Client
+	idt    *idempotent.Idempotent
+	logger *writer.Writer
+	rule   *checker.RuleFactory
 	// todo grpc client
 }
 
@@ -33,8 +33,8 @@ type biz struct {
 var _ IBiz = (*biz)(nil)
 
 // NewBiz returns a pointer to a new instance of the biz struct.
-func NewBiz(ds store.IStore, rds *redis.Client, idt *idempotent.Idempotent, logger *writer.Writer) *biz {
-	return &biz{ds: ds, rds: rds, idt: idt, logger: logger}
+func NewBiz(ds store.IStore, rds *redis.Client, idt *idempotent.Idempotent, logger *writer.Writer, rule *checker.RuleFactory) *biz {
+	return &biz{ds: ds, rds: rds, idt: idt, logger: logger, rule: rule}
 }
 
 // todo grpc client
@@ -45,10 +45,10 @@ func (b *biz) Templates() template.IBiz {
 
 // Messages returns a new instance of the IBiz interface.
 func (b *biz) Messages() message.IBiz {
-	return message.New(b.ds, b.logger, b.rds, b.idt)
+	return message.New(b.ds, b.logger, b.rds, b.idt, b.rule)
 }
 
 // Interaction returns a new instance of the IBiz interface.
 func (b *biz) Interaction() interaction.IBiz {
-	return interaction.New(b.ds, b.logger, b.rds, b.idt)
+	return interaction.New(b.logger)
 }

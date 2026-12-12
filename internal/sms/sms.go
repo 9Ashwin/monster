@@ -2,6 +2,7 @@ package sms
 
 import (
 	"context"
+	"github.com/ashwinyue/monster/internal/pkg/client/usercenter"
 	"github.com/ashwinyue/monster/internal/pkg/idempotent"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/header"
 	"github.com/ashwinyue/monster/internal/pkg/middleware/trace"
@@ -36,6 +37,7 @@ type Config struct {
 	MonitorKafkaOptions    *genericoptions.KafkaOptions
 	Address                string
 	Accounts               map[string]string
+	UserCenterAddr         string
 	AiliyunSmsOptions      *ailiyunoptions.SmsOptions
 }
 
@@ -70,7 +72,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 	ds = store.NewStore(ins)
 
 	var redisOptions db.RedisOptions
-	value := &c.Config.RedisOptions
+	value := &c.RedisOptions
 	_ = copier.Copy(&redisOptions, value)
 	rds, err := db.NewRedis(&redisOptions)
 	if err != nil {
@@ -79,9 +81,9 @@ func (c completedConfig) New() (*SmsServer, error) {
 
 	// registers message check rules
 	factory := checker.NewRuleFactory()
-	factory.RegisterRule(types.MessageCountForTemplatePerDay, checker.NewMessageCountForTemplateRule(ds, rds))
-	factory.RegisterRule(types.MessageCountForMobilePerDay, checker.NewMessageCountForMobileRule(ds, rds))
-	factory.RegisterRule(types.TimeIntervalForMobilePerDay, checker.NewTimeIntervalForMobileRule(ds, rds))
+	factory.RegisterRule(types.MessageCountForTemplatePerDay, checker.NewMessageCountForTemplateRule(rds))
+	factory.RegisterRule(types.MessageCountForMobilePerDay, checker.NewMessageCountForMobileRule(rds))
+	factory.RegisterRule(types.TimeIntervalForMobilePerDay, checker.NewTimeIntervalForMobileRule(rds))
 
 	// creates a logger instance
 	l, err := writer.NewWriter(c.CommonKafkaOptions, c.VerifyKafkaOptions,
@@ -102,10 +104,14 @@ func (c completedConfig) New() (*SmsServer, error) {
 		return nil, err
 	}
 
-	// todo 这里返回实例，不使用全局的get方法，把实例传下去
-	//userClient := usercenter.NewUserCenterServer()
+	// Dial usercenter once and inject the client; the sms service authenticates
+	// template management calls through it.
+	userCenterClient, err := usercenter.New(c.UserCenterAddr)
+	if err != nil {
+		return nil, err
+	}
 
-	bizIns := biz.NewBiz(ds, rds, idt, l)
+	bizIns := biz.NewBiz(ds, rds, idt, l, factory)
 	srv := service.NewSmsServerService(bizIns)
 
 	// Sets the running mode for the Gin
@@ -113,23 +119,22 @@ func (c completedConfig) New() (*SmsServer, error) {
 	// create a gin engine
 	g := gin.New()
 
-	installRouters(g, srv)
-	mws := []gin.HandlerFunc{
+	// Middlewares must be registered before the routes they should wrap.
+	g.Use(
 		gin.Recovery(), header.NoCache, header.Cors, header.Secure,
-		trace.TraceID(), nil, validate.Validation(ds),
-	}
-	// add gin middlewares
-	g.Use(mws...)
+		trace.TraceID(), validate.Validation(ds),
+	)
+	installRouters(g, srv, userCenterClient)
 
 	httpsrv, err := NewHTTPServer(c.HTTPOptions, c.TLSOptions, g)
 	if err != nil {
 		return nil, err
 	}
 
-	// todo 这样放到业务逻辑？ 可以，直接使用策略模式，需要的时候再创建，实例需要传进去
+	// TODO: inject the provider factory explicitly instead of constructing it here.
 	providers := providerFactory.NewProviderFactory()
 	providers.RegisterProvider(types.ProviderTypeAliyun,
-		providerFactory.NewAILIYUNProvider(types.ProviderTypeAliyun, rds, l, c.AiliyunSmsOptions))
+		providerFactory.NewAILIYUNProvider(types.ProviderTypeAliyun, c.AiliyunSmsOptions))
 	providers.RegisterProvider(types.ProviderTypeDummy,
 		providerFactory.NewDummyProvider(types.ProviderTypeDummy))
 
@@ -145,7 +150,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 		return nil, err
 	}
 
-	handler3 := mqs.NewUplinkMessageConsumer(context.Background(), ds, idt, l)
+	handler3 := mqs.NewUplinkMessageConsumer(context.Background(), ds, idt)
 	mqsrv3, err := NewMqServer(c.UplinkMessageKqOptions, handler3)
 	if err != nil {
 		return nil, err

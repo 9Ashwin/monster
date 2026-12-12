@@ -1,71 +1,106 @@
-# Monster短信服务系统
-Monster是一个短信服务系统。Monster项目的设计，足以承载企业业务开发时用到的大部分技能点。
+# Monster
 
+Monster is a multi-service SMS platform built for learning and for production
+shape: users register and log in, create templates with rate-limit policies,
+and send notification or verification messages through pluggable providers.
 
+The project deliberately keeps the full operational surface: HTTP and gRPC,
+MySQL, Redis, Kafka, MongoDB, JWT, Casbin, idempotent consumption, structured
+logging, and generated protobuf code.
 
-# Monster项目功能概述
-Monster是一个短信服务系统。在该系统你可以注册用户，创建短信模板，并使用短信模板进行短信发送。创建短信模板时需要指定短信限流策略，确保用户的短信请求速率和次数在合理的范围内。
+![architecture](docs/high_level.png)
 
-本系统实现了通知短信、验证码短信、状态报告接收、上行短信接收、短信发送历史等功能，可为多个前端系统提供统一的API，用于实时交付场景，如验证码、电子票据和欢迎消息等。
+## Services
 
-另外，本系统可接入多家短信供应商，实现供应商的选择和主备切换，保障系统高可用。
+| Service | Responsibility |
+| --- | --- |
+| `monster-usercenter` | Registration, login, JWT issuing and verification, Casbin policies |
+| `monster-sms` | Templates, rate limits, verification codes, provider dispatch |
+| `monster-pump` | Kafka to MongoDB ETL for analytics events |
+| `monster-nightwatch` | Distributed async tasks (history cleanup, user state) |
 
-# Monster项目项目架构
-Monster架构图如下：
+A send request travels: HTTP controller → service → biz → rate-limit checker →
+Kafka → consumer → idempotency check → provider → `sms_history`.
 
-![high_level.png](docs/high_level.png)
+## Quick start
 
-Monster短信服务系统的业务流程如下：
+Requirements: Go 1.27+, MySQL 8, Redis 7, Kafka (ZooKeeper/KRaft), MongoDB (pump
+only).
 
-1.用户登录：用户通过前端登录Monster平台，前端会调用monster-usercenter组件提供的RESTful API接口登录系统，登录成功（用户名：密码验证成功），后端返回Token，前端通过该Token跟后端交互。
+```bash
+# 1. Schema
+mysql -uroot -p monster < configs/monster.sql
 
-2.创建短信模板：用户使用步骤1中生成的Token，访问monster-sms组件，monster-sms组件根据请求信息，访问monster-usercenter进行认证。认证通过后，monster-sms会生成模板码，创建短信模板。
+# 2. Configure
+cp configs/appconfig/monster-usercenter.config.tmpl.yaml /tmp/usercenter.yaml
+# edit mysql/redis/jwt sections (or start with the defaults)
 
-3.发送短信：用户将模板码提供给其他前端系统，相关系统可以使用该模板码发送短信
+# 3. Run
+make build
+./bin/monster-usercenter -c /tmp/usercenter.yaml
+./bin/monster-sms -c configs/appconfig/monster-sms.config.tmpl.yaml
+```
 
-4.规则校验：monster-sms组件接收到短信发送请求，根据模板码获取限流策略，进行前置校验。
+`MONSTER_JWT_KEY` overrides the JWT signing key; the value in the config
+template is for local development only.
 
-5.消息组装：校验通过后，monster-sms组件生成消息幂等ID并组装短信请求消息，发送到Kafka队列，实现流量削峰。
+## API sketch
 
-6.异步处理：monster-sms组件的消息消费模块开始处理短信请求消息，通过请求幂等模块完成消息幂等校验。校验通过后，向对应的供应商发起实际的短信发送请求。
+```bash
+# Register
+curl -X POST localhost:9090/v1/user -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"secret123","nickname":"Alice",
+       "email":"alice@example.com","phone":"13800138000"}'
 
-7.短信历史：根据短信发送结果，记录短信发送的历史记录
+# Login
+TOKEN=$(curl -s -X POST localhost:9090/login -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"secret123"}' | jq -r .token)
 
+# Send a verification message (template must exist)
+curl -X POST localhost:9093/v1/message/send -H 'Content-Type: application/json' \
+  -d '{"templateCode":"100001","mobile":"13800138000","brand":"Monster"}'
 
+# Verify the code
+curl -X POST localhost:9093/v1/message/verify -H 'Content-Type: application/json' \
+  -d '{"templateCode":"100001","mobile":"13800138000","code":"123456"}'
+```
 
+Template management endpoints under `/v1/template` require
+`Authorization: Bearer <token>`; the SMS service verifies the token through the
+user center gRPC API.
 
+## Engineering
 
-# Monster组件功能介绍
-上面，我们介绍了Monster的架构和整体流程，其中涉及几个组件，列表如下：
+```bash
+make check        # gofmt + go vet + go test -race
+make lint         # golangci-lint
+make proto        # buf lint + buf generate
+make proto-check  # generated protobuf is up to date
+make build        # all four services into ./bin
+```
 
-| **组件名** | **功能介绍** |
-| :---: | --- |
-| 前端(未实现) | Monster系统管理端 |
-| monster-usercenter | 用户中心。用来支持其他组件的认证和授权 |
-| monster-sms | 短信服务。用来提供短信操作的功能。 |
-| monster-pump | ETL数据抽取服务。用来消费Kafka中的埋点日志，处理后保存到Mongo中，后续可接入日志系统和告警平台 |
-| monster-nightwatch | 分布式异步任务处理服务。作为Monster系统异步任务处理引擎，执行各类异步任务。本系统用来清理短信历史记录。 |
+Protobuf sources live in `api/proto` and are generated with
+[buf](https://buf.build); standard `.proto` files are pulled from the Buf Schema
+Registry instead of being vendored.
 
+Logging uses the standard library's `log/slog` through `pkg/log`. Configuration
+comes from YAML plus flags; secrets should come from the environment.
 
-# Monster功能列表
-| **功能项** | **功能列表**                                                                                                                                                                                                                 |
-| :---: |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 代码架构 | 简洁架构                                                                                                                                                                                                                     |
-| 设计模式 | 单例模式、简单工厂模式、抽象工厂模式、工厂方法模式、策略模式、选项模式、责任链模式                                                                                                                                                                                |
-| 常用功能 | 日志包设计、错误包设计、错误码设计、应用框架构建设计                                                                                                                                                                                               |
-| 中间件 | MySQL、Redis、Kafka、Mongo                                                                                                                                                                                                  |
-| 参数校验 | 基于Tag的校验、自定义校验                                                                                                                                                                                                           |
-| 应用功能 | Web服务：<br/>- 通信协议：HTTP/HTTPS/GRPC<br/>- 路由：路由分组、路由匹配<br/>- 安全：认证、授权<br/>- 中间件：跨域、日志、校验、请求ID等<br/>- 参数处理：参数解析、参数校验、逻辑处理、参数返回<br/>分布式任务处理服务<br/>消息队列消费<br/>ETL数据抽取<br/>命令行工具                                              |
-| 优秀的go包使用 | 中间件：go-redis、gorm、kafka-go、mongo-driver<br/>web框架：grpc、gin<br/>命令行工具：cobra、pflag、viper<br/>认证：golang-jwt<br/>校验：go-playground/validator<br/>日志：zap<br/>定时任务：robfig/cron<br/>HTTP客户端：retry<br/>分布式锁：redsync<br/>授权：casbin |
+## Design notes
 
+- **Rate limits are data.** Rules (`MESSAGE_COUNT_FOR_MOBILE_PER_DAY`,
+  `TIME_INTERVAL_FOR_MOBILE_PER_DAY`, `MESSAGE_COUNT_FOR_TEMPLATE_PER_DAY`) are
+  rows attached to a template and enforced by `internal/sms/checker`. The
+  interval check is a single Redis Lua script, so concurrent requests cannot
+  both pass and rejected requests do not move the window.
+- **Consumers are idempotent.** A token is issued before enqueue and consumed
+  atomically on delivery; failed attempts release it so a retry can proceed.
+- **History has one owner.** Providers return results; consumers persist exactly
+  one `sms_history` row per attempt.
+- **Passwords are hashed once**, in the business layer, with bcrypt.
+- **JWT is configured, not hard-coded**: explicit key, explicit lifetime, HS256
+  only, `exp` required.
 
-# 联系我
-- 邮箱：starry99c@163.com
+## License
 
-
-
-
-
-
-
-
+MIT. See [LICENSE](LICENSE).

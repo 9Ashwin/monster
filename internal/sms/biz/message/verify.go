@@ -2,33 +2,58 @@ package message
 
 import (
 	"context"
-	"github.com/ashwinyue/monster/internal/pkg/errno"
-	"github.com/ashwinyue/monster/internal/sms/types"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+
+	"github.com/redis/go-redis/v9"
+
 	v1 "github.com/ashwinyue/monster/pkg/api/sms/v1"
 	"github.com/ashwinyue/monster/pkg/log"
+
+	"github.com/ashwinyue/monster/internal/pkg/errno"
+	"github.com/ashwinyue/monster/internal/sms/types"
 )
 
-// CodeVerify is used to verify the verification code entered by the user.
+// CodeVerify checks a user-supplied verification code.
+//
+// The code is single use, and a failed guess burns one of the attempts
+// permitted for that code, so a 6-digit code cannot be brute forced within
+// its lifetime.
 func (b *messageBiz) CodeVerify(ctx context.Context, rq *v1.VerifyCodeRequest) error {
-
-	key := types.WrapperCode(rq.Mobile, rq.TemplateCode)
-	log.C(ctx).Infof("Retrieving verification code for mobile: %s with template code: %s", rq.Mobile, rq.TemplateCode)
+	key := types.WrapperCode(rq.TemplateCode, rq.Mobile)
 
 	code, err := b.rds.Get(ctx, key).Result()
+	if errors.Is(err, redis.Nil) {
+		return errno.ErrVerifyCodeNotFound
+	}
 	if err != nil {
-		log.C(ctx).Errorf("Failed to retrieve code from cache with key: %s. Error: %v", key, err)
-		return err
+		return fmt.Errorf("verify: read code: %w", err)
 	}
 
-	if rq.Code != code {
-		log.C(ctx).Warnf("Verification failed for mobile: %s. Provided code does not match cached code.", rq.Mobile)
-		return errno.ErrBind
+	attemptKey := key + ":attempts"
+	attempts, err := b.rds.Incr(ctx, attemptKey).Result()
+	if err != nil {
+		return fmt.Errorf("verify: count attempt: %w", err)
 	}
-	log.C(ctx).Infof("Verification successful for mobile: %s", rq.Mobile)
+	if attempts == 1 {
+		if err := b.rds.Expire(ctx, attemptKey, types.CodeTTL).Err(); err != nil {
+			return fmt.Errorf("verify: set attempt ttl: %w", err)
+		}
+	}
+	if attempts > types.MaxVerifyAttempts {
+		if err := b.rds.Del(ctx, key, attemptKey).Err(); err != nil {
+			log.C(ctx).Warnf("verify: delete burnt code %s: %v", key, err)
+		}
+		return errno.ErrVerifyCodeTooManyTries
+	}
 
-	b.rds.Del(ctx, key)
-	log.C(ctx).Infof("Deleted verification code for mobile: %s", rq.Mobile)
+	if subtle.ConstantTimeCompare([]byte(code), []byte(rq.Code)) != 1 {
+		return errno.ErrVerifyCodeIncorrect
+	}
 
+	if err := b.rds.Del(ctx, key, attemptKey).Err(); err != nil {
+		return fmt.Errorf("verify: consume code: %w", err)
+	}
 	return nil
-
 }

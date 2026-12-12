@@ -16,12 +16,16 @@ type Idempotent struct {
 	idempotent *idempotent.Idempotent
 }
 
-func (idt Idempotent) Token(ctx context.Context) string {
+func (idt Idempotent) Token(ctx context.Context) (string, error) {
 	return idt.idempotent.Token(ctx)
 }
 
-func (idt Idempotent) Check(ctx context.Context, token string) bool {
+func (idt Idempotent) Check(ctx context.Context, token string) (bool, error) {
 	return idt.idempotent.Check(ctx, token)
+}
+
+func (idt Idempotent) Release(ctx context.Context, token string) error {
+	return idt.idempotent.Release(ctx, token)
 }
 
 // NewIdempotent is initialize idempotent from config.

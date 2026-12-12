@@ -50,7 +50,7 @@ func (ks *KafkaSource) init() {
 	}
 
 	close(ks.out)
-	ks.r.Close()
+	_ = ks.r.Close()
 }
 
 func (ks *KafkaSource) consume() {
@@ -116,7 +116,7 @@ func (ks *KafkaSink) init() {
 		}
 	}
 
-	ks.w.Close()
+	_ = ks.w.Close()
 }
 
 // In returns an input channel for receiving data.

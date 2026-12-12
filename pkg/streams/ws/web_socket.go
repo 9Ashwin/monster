@@ -83,7 +83,7 @@ loop:
 
 	log.Print("Closing WebSocketSource connection")
 	close(wsock.out)
-	wsock.connection.Close()
+	_ = wsock.connection.Close()
 }
 
 // Via streams data through the given flow.
@@ -150,7 +150,7 @@ func (wsock *WebSocketSink) init() {
 	}
 
 	log.Print("Closing WebSocketSink connection")
-	wsock.connection.Close()
+	_ = wsock.connection.Close()
 }
 
 // In returns an input channel for receiving data.

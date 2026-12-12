@@ -2,71 +2,55 @@ package usercenter
 
 import (
 	"context"
-	"github.com/ashwinyue/monster/pkg/log"
-	flag "github.com/spf13/pflag"
+	"errors"
+	"fmt"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"sync"
 
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 )
 
-var (
-	once sync.Once
-	cli  *impl
-)
-
-type Gender impl
-
-// Interface is an interface that presents a subset of the usercenter API.
+// Interface is the subset of the usercenter API the sms service depends on.
 type Interface interface {
 	Auth(ctx context.Context, token string) (userID string, err error)
 }
 
-// impl is an implementation of Interface.
-type impl struct {
+// Client is a thin wrapper around the generated usercenter gRPC client.
+//
+// Callers create it once at startup and pass it in; there is no package-level
+// singleton or flag parsing hidden behind a constructor.
+type Client struct {
+	conn   *grpc.ClientConn
 	client v1.UserCenterClient
 }
 
-type Impl = impl
-
-var (
-	addr  = flag.String("addr", "127.0.0.1:3380", "The address to connect to.")
-	limit = flag.Int64("limit", 10, "Limit to list users.")
-)
-
-// NewUserCenterServer creates a new client to work with sms services.
-func NewUserCenterServer() *impl {
-	flag.Parse()
-	// todo 抽象为dial方法
-	once.Do(func() {
-		conn, err := grpc.Dial(*addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-		if err != nil {
-			log.Fatalw("Did not connect", "err", err)
-		}
-		defer conn.Close()
-
-		client := v1.NewUserCenterClient(conn)
-		cli = &impl{client}
-	})
-
-	return cli
+// New dials the usercenter gRPC endpoint. The connection is lazy, so this does
+// not block on the server being ready.
+func New(addr string) (*Client, error) {
+	if addr == "" {
+		return nil, errors.New("usercenter: empty address")
+	}
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, fmt.Errorf("usercenter: dial %s: %w", addr, err)
+	}
+	return &Client{conn: conn, client: v1.NewUserCenterClient(conn)}, nil
 }
 
-// todo 增加一个通用的connGrpc方法
-
-// GetClient returns the globally initialized client.
-// Deprecated
-func GetClient() *impl {
-	return cli
+// Close releases the underlying connection.
+func (c *Client) Close() error {
+	return c.conn.Close()
 }
 
-func (i *impl) Auth(ctx context.Context, token string) (userID string, err error) {
-	rq := &v1.AuthzRequest{Token: token}
-	resp, err := i.client.Authorize(ctx, rq)
+// Auth verifies a bearer token and returns the user it belongs to.
+func (c *Client) Auth(ctx context.Context, token string) (string, error) {
+	resp, err := c.client.Authorize(ctx, &v1.AuthzRequest{Token: token})
 	if err != nil {
 		return "", err
 	}
-
-	return resp.String(), nil
+	if resp.GetUserId() == "" {
+		return "", errors.New("usercenter: empty user id")
+	}
+	return resp.GetUserId(), nil
 }

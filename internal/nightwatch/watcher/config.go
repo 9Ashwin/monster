@@ -3,7 +3,7 @@ package watcher
 
 import (
 	"github.com/ashwinyue/monster/internal/pkg/client/store"
-	//clientset "github.com/ashwinyue/monster/pkg/generated/clientset/versioned"
+	// clientset "github.com/ashwinyue/monster/pkg/generated/clientset/versioned"
 )
 
 // Config aggregates the configurations of all watchers and serves as a configuration aggregator.
@@ -13,7 +13,7 @@ type Config struct {
 	Store store.Interface
 
 	// Client is the client for monster-apiserver.
-	//Client clientset.Interface
+	// Client clientset.Interface
 
 	// Then maximum concurrency event of user watcher.
 	UserWatcherMaxWorkers int64

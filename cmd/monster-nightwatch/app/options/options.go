@@ -24,7 +24,7 @@ type Options struct {
 	GRPCOptions  *genericoptions.GRPCOptions  `json:"grpc" mapstructure:"grpc"`
 	HTTPOptions  *genericoptions.HTTPOptions  `json:"http" mapstructure:"http"`
 	MySQLOptions *genericoptions.MySQLOptions `json:"mysql" mapstructure:"mysql"`
-	//Redis options for configuring Redis related options.
+	// Redis options for configuring Redis related options.
 	RedisOptions *genericoptions.RedisOptions `json:"redis" mapstructure:"redis"`
 	Log          *log.Options                 `json:"log" mapstructure:"log"`
 }
@@ -49,8 +49,8 @@ func (o *Options) Flags() (fss cliflag.NamedFlagSets) {
 	o.MySQLOptions.AddFlags(fss.FlagSet("mysql"))
 	o.Log.AddFlags(fss.FlagSet("log"))
 	o.RedisOptions.AddFlags(fss.FlagSet("redis"))
-	//Note: the weird ""+ in below lines seems to be the only way to get gofmt to
-	//arrange these text blocks sensibly. Grrr.
+	// Note: the weird ""+ in below lines seems to be the only way to get gofmt to
+	// arrange these text blocks sensibly. Grrr.
 	fs := fss.FlagSet("misc")
 	feature.DefaultMutableFeatureGate.AddFlag(fs)
 
@@ -60,7 +60,7 @@ func (o *Options) Flags() (fss cliflag.NamedFlagSets) {
 // Complete completes all the required options.
 func (o *Options) Complete() error {
 
-	//_ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
+	// _ = feature.DefaultMutableFeatureGate.SetFromMap(o.FeatureGates)
 	return nil
 }
 

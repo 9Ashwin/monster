@@ -1,21 +1,26 @@
-// Package log is a log package used by monster project.
+// Package log is the project's logging facade, implemented on top of the
+// standard library's log/slog.
 //
-//nolint:interfacebloat
+// Call sites keep the printf/structured split (Infof vs Infow) they already
+// use; the implementation no longer depends on a third-party logging library.
 package log
 
 import (
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"runtime/debug"
 	"sync"
-	"time"
 
 	krtlog "github.com/go-kratos/kratos/v2/log"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 	gormlogger "gorm.io/gorm/logger"
 )
 
-type Field = zapcore.Field
+// Field is a structured log attribute.
+type Field = slog.Attr
 
-// Logger 定义了 monster 项目的日志接口. 该接口只包含了支持的日志记录方法.
+// Logger is the logging surface used across monster.
 type Logger interface {
 	Debugf(format string, args ...any)
 	Debugw(msg string, keyvals ...any)
@@ -33,253 +38,171 @@ type Logger interface {
 	AddCallerSkip(skip int) Logger
 	Sync()
 
-	// integrate other loggers
 	krtlog.Logger
 	gormlogger.Interface
 }
 
-// zapLogger 是 Logger 接口的具体实现. 它底层封装了 zap.Logger.
-type zapLogger struct {
-	z    *zap.Logger
+// slogLogger adapts *slog.Logger to the Logger interface.
+type slogLogger struct {
+	l    *slog.Logger
 	opts *Options
 }
 
-// 确保 zapLogger 实现了 Logger 接口. 以下变量赋值，可以使错误在编译期被发现.
-var _ Logger = (*zapLogger)(nil)
+var _ Logger = (*slogLogger)(nil)
 
 var (
-	mu sync.Mutex
-
-	// std 定义了默认的全局 Logger.
-	std = NewLogger(NewOptions())
+	mu  sync.Mutex
+	std Logger = NewLogger(NewOptions())
 )
 
-// Init 使用指定的选项初始化 Logger.
+// Init replaces the global logger.
 func Init(opts *Options) {
 	mu.Lock()
 	defer mu.Unlock()
-
 	std = NewLogger(opts)
 }
 
-// NewLogger 根据传入的 opts 创建 Logger.
-func NewLogger(opts *Options) *zapLogger {
+// NewLogger builds a logger from opts.
+func NewLogger(opts *Options) Logger {
 	if opts == nil {
 		opts = NewOptions()
 	}
 
-	// 将文本格式的日志级别，例如 info 转换为 zapcore.Level 类型以供后面使用
-	var zapLevel zapcore.Level
-	if err := zapLevel.UnmarshalText([]byte(opts.Level)); err != nil {
-		// 如果指定了非法的日志级别，则默认使用 info 级别
-		zapLevel = zapcore.InfoLevel
+	handlerOpts := &slog.HandlerOptions{
+		Level:     parseLevel(opts.Level),
+		AddSource: !opts.DisableCaller,
 	}
 
-	// 创建一个默认的 encoder 配置
-	encoderConfig := zap.NewProductionEncoderConfig()
-	// 自定义 MessageKey 为 message，message 语义更明确
-	encoderConfig.MessageKey = "message"
-	// 自定义 TimeKey 为 timestamp，timestamp 语义更明确
-	encoderConfig.TimeKey = "timestamp"
-	// 指定时间序列化函数，将时间序列化为 `2006-01-02 15:04:05.000` 格式，更易读
-	encoderConfig.EncodeTime = func(t time.Time, enc zapcore.PrimitiveArrayEncoder) {
-		enc.AppendString(t.Format("2006-01-02 15:04:05.000"))
-	}
-	// 指定 time.Duration 序列化函数，将 time.Duration 序列化为经过的毫秒数的浮点数
-	// 毫秒数比默认的秒数更精确
-	encoderConfig.EncodeDuration = func(d time.Duration, enc zapcore.PrimitiveArrayEncoder) {
-		enc.AppendFloat64(float64(d) / float64(time.Millisecond))
-	}
-	// when output to local path, with color is forbidden
-	if opts.Format == "console" && opts.EnableColor {
-		encoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
+	var out io.Writer = os.Stdout
+	if len(opts.OutputPaths) > 0 && opts.OutputPaths[0] != "stdout" {
+		file, err := os.OpenFile(opts.OutputPaths[0], os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "log: open %s: %v; falling back to stdout\n", opts.OutputPaths[0], err)
+		} else {
+			out = file
+		}
 	}
 
-	// 创建构建 zap.Logger 需要的配置
-	cfg := &zap.Config{
-		// 是否在日志中显示调用日志所在的文件和行号，例如：`"caller":"monster/monster.go:75"`
-		DisableCaller: opts.DisableCaller,
-		// 是否禁止在 panic 及以上级别打印堆栈信息
-		DisableStacktrace: opts.DisableStacktrace,
-		// 指定日志级别
-		Level: zap.NewAtomicLevelAt(zapLevel),
-		// 指定日志显示格式，可选值：console, json
-		Encoding:      opts.Format,
-		EncoderConfig: encoderConfig,
-		// 指定日志输出位置
-		OutputPaths: opts.OutputPaths,
-		// 设置 zap 内部错误输出位置
-		ErrorOutputPaths: []string{"stderr"},
+	var handler slog.Handler
+	if opts.Format == "json" {
+		handler = slog.NewJSONHandler(out, handlerOpts)
+	} else {
+		handler = slog.NewTextHandler(out, handlerOpts)
 	}
 
-	// 使用 cfg 创建 *zap.Logger 对象
-	z, err := cfg.Build(zap.AddStacktrace(zapcore.PanicLevel), zap.AddCallerSkip(2))
-	if err != nil {
-		panic(err)
-	}
-	logger := &zapLogger{z: z, opts: opts}
-
-	// 把标准库的 log.Logger 的 info 级别的输出重定向到 zap.Logger
-	zap.RedirectStdLog(z)
-
-	return logger
+	return &slogLogger{l: slog.New(handler), opts: opts}
 }
 
-func Default() Logger {
-	return std
-}
+// Default returns the global logger.
+func Default() Logger { return std }
 
-func (l *zapLogger) Options() *Options {
-	return l.opts
-}
+// Options returns the configuration this logger was built with.
+func (l *slogLogger) Options() *Options { return l.opts }
 
-// Sync 调用底层 zap.Logger 的 Sync 方法，将缓存中的日志刷新到磁盘文件中. 主程序需要在退出前调用 Sync.
+// Sync is a no-op: slog writes through to the underlying writer synchronously.
 func Sync() { std.Sync() }
 
-func (l *zapLogger) Sync() {
-	_ = l.z.Sync()
+func (l *slogLogger) Sync() {}
+
+func Debugf(format string, args ...any) { std.Debugf(format, args...) }
+func (l *slogLogger) Debugf(format string, args ...any) {
+	l.l.Debug(fmt.Sprintf(format, args...))
 }
 
-// Debugf 输出 debug 级别的日志.
-func Debugf(format string, args ...any) {
-	std.Debugf(format, args...)
+func Debugw(msg string, keyvals ...any) { std.Debugw(msg, keyvals...) }
+func (l *slogLogger) Debugw(msg string, keyvals ...any) {
+	l.l.Debug(msg, keyvals...)
 }
 
-func (l *zapLogger) Debugf(format string, args ...any) {
-	l.z.Sugar().Debugf(format, args...)
+func Infof(format string, args ...any) { std.Infof(format, args...) }
+func (l *slogLogger) Infof(format string, args ...any) {
+	l.l.Info(fmt.Sprintf(format, args...))
 }
 
-// Debugw 输出 debug 级别的日志.
-func Debugw(msg string, keyvals ...any) {
-	std.Debugw(msg, keyvals...)
+func Infow(msg string, keyvals ...any) { std.Infow(msg, keyvals...) }
+func (l *slogLogger) Infow(msg string, keyvals ...any) {
+	l.l.Info(msg, keyvals...)
 }
 
-func (l *zapLogger) Debugw(msg string, keyvals ...any) {
-	l.z.Sugar().Debugw(msg, keyvals...)
+func Warnf(format string, args ...any) { std.Warnf(format, args...) }
+func (l *slogLogger) Warnf(format string, args ...any) {
+	l.l.Warn(fmt.Sprintf(format, args...))
 }
 
-// Infof 输出 info 级别的日志.
-func Infof(format string, args ...any) {
-	std.Infof(format, args...)
+func Warnw(msg string, keyvals ...any) { std.Warnw(msg, keyvals...) }
+func (l *slogLogger) Warnw(msg string, keyvals ...any) {
+	l.l.Warn(msg, keyvals...)
 }
 
-func (l *zapLogger) Infof(msg string, keyvals ...any) {
-	l.z.Sugar().Infof(msg, keyvals...)
+func Errorf(format string, args ...any) { std.Errorf(format, args...) }
+func (l *slogLogger) Errorf(format string, args ...any) {
+	l.l.Error(fmt.Sprintf(format, args...))
 }
 
-// Infow 输出 info 级别的日志.
-func Infow(msg string, keyvals ...any) {
-	std.Infow(msg, keyvals...)
+func Errorw(err error, msg string, keyvals ...any) { std.Errorw(err, msg, keyvals...) }
+func (l *slogLogger) Errorw(err error, msg string, keyvals ...any) {
+	l.l.Error(msg, append(keyvals, "err", err)...)
 }
 
-func (l *zapLogger) Infow(msg string, keyvals ...any) {
-	l.z.Sugar().Infow(msg, keyvals...)
+func Panicf(format string, args ...any) { std.Panicf(format, args...) }
+func (l *slogLogger) Panicf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	l.l.Error(msg, "stack", string(debug.Stack()))
+	panic(msg)
 }
 
-// Warnf 输出 warning 级别的日志.
-func Warnf(format string, args ...any) {
-	std.Warnf(format, args...)
+func Panicw(msg string, keyvals ...any) { std.Panicw(msg, keyvals...) }
+func (l *slogLogger) Panicw(msg string, keyvals ...any) {
+	l.l.Error(msg, append(keyvals, "stack", string(debug.Stack()))...)
+	panic(msg)
 }
 
-func (l *zapLogger) Warnf(format string, args ...any) {
-	l.z.Sugar().Warnf(format, args...)
+func Fatalf(format string, args ...any) { std.Fatalf(format, args...) }
+func (l *slogLogger) Fatalf(format string, args ...any) {
+	l.l.Error(fmt.Sprintf(format, args...))
+	os.Exit(1)
 }
 
-// Warnw 输出 warning 级别的日志.
-func Warnw(msg string, keyvals ...any) {
-	std.Warnw(msg, keyvals...)
+func Fatalw(msg string, keyvals ...any) { std.Fatalw(msg, keyvals...) }
+func (l *slogLogger) Fatalw(msg string, keyvals ...any) {
+	l.l.Error(msg, keyvals...)
+	os.Exit(1)
 }
 
-func (l *zapLogger) Warnw(msg string, keyvals ...any) {
-	l.z.Sugar().Warnw(msg, keyvals...)
+func With(fields ...Field) Logger { return std.With(fields...) }
+
+// With returns a child logger carrying the given attributes.
+func (l *slogLogger) With(fields ...Field) Logger {
+	args := make([]any, 0, len(fields))
+	for _, f := range fields {
+		args = append(args, f)
+	}
+	return &slogLogger{l: l.l.With(args...), opts: l.opts}
 }
 
-// Errorf 输出 error 级别的日志.
-func Errorf(format string, args ...any) {
-	std.Errorf(format, args...)
+func AddCallerSkip(skip int) Logger { return std.AddCallerSkip(skip) }
+
+// AddCallerSkip is retained for API compatibility; log/slog resolves the
+// caller itself and offers no skip option.
+func (l *slogLogger) AddCallerSkip(int) Logger { return l }
+
+func formatMessage(msg string, args ...any) string {
+	if len(args) == 0 {
+		return msg
+	}
+	return fmt.Sprintf(msg, args...)
 }
 
-func (l *zapLogger) Errorf(format string, args ...any) {
-	l.z.Sugar().Errorf(format, args...)
-}
-
-// Errorw 输出 error 级别的日志.
-func Errorw(err error, msg string, keyvals ...any) {
-	std.Errorw(err, msg, keyvals...)
-}
-
-func (l *zapLogger) Errorw(err error, msg string, keyvals ...any) {
-	l.z.Sugar().Errorw(msg, append(keyvals, "err", err)...)
-}
-
-// Panicf 输出 panic 级别的日志.
-func Panicf(format string, args ...any) {
-	std.Panicf(format, args...)
-}
-
-func (l *zapLogger) Panicf(format string, args ...any) {
-	l.z.Sugar().Panicf(format, args...)
-}
-
-// Panicw 输出 panic 级别的日志.
-func Panicw(msg string, keyvals ...any) {
-	std.Panicw(msg, keyvals...)
-}
-
-func (l *zapLogger) Panicw(msg string, keyvals ...any) {
-	l.z.Sugar().Panicw(msg, keyvals...)
-}
-
-// Fatalf 输出 fatal 级别的日志.
-func Fatalf(format string, args ...any) {
-	std.Fatalf(format, args...)
-}
-
-func (l *zapLogger) Fatalf(format string, args ...any) {
-	l.z.Sugar().Fatalf(format, args...)
-}
-
-// Fatalw 输出 fatal 级别的日志.
-func Fatalw(msg string, keyvals ...any) {
-	std.Fatalw(msg, keyvals...)
-}
-
-func (l *zapLogger) Fatalw(msg string, keyvals ...any) {
-	l.z.Sugar().Fatalw(msg, keyvals...)
-}
-
-func With(fields ...Field) Logger {
-	return std.With(fields...)
-}
-
-// With creates a child logger and adds structured context to it. Fields added
-// to the child don't affect the parent, and vice versa.
-func (l *zapLogger) With(fields ...Field) Logger {
-	if len(fields) == 0 {
+// parseLevel maps the project's level names onto slog levels.
+func parseLevel(level string) slog.Level {
+	var l slog.Level
+	if err := l.UnmarshalText([]byte(level)); err == nil {
 		return l
 	}
-
-	lc := l.clone()
-	lc.z = lc.z.With(fields...)
-	return lc
-}
-
-func AddCallerSkip(skip int) Logger {
-	return std.AddCallerSkip(skip)
-}
-
-// AddCallerSkip increases the number of callers skipped by caller annotation
-// (as enabled by the AddCaller option). When building wrappers around the
-// Logger and SugaredLogger, supplying this Option prevents zap from always
-// reporting the wrapper code as the caller.
-func (l *zapLogger) AddCallerSkip(skip int) Logger {
-	lc := l.clone()
-	lc.z = lc.z.WithOptions(zap.AddCallerSkip(skip))
-	return lc
-}
-
-// clone 深度拷贝 zapLogger.
-func (l *zapLogger) clone() *zapLogger {
-	copied := *l
-	return &copied
+	switch level {
+	case "dpanic", "panic", "fatal":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
 }

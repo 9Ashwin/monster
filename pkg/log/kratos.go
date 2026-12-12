@@ -1,35 +1,33 @@
 package log
 
 import (
-	"fmt"
+	"context"
+	"log/slog"
 
 	krtlog "github.com/go-kratos/kratos/v2/log"
 )
 
-type KratosLogger interface {
-	// Log implements is used to github.com/go-kratos/kratos/v2/log.Logger interface.
-	Log(level krtlog.Level, keyvals ...any) error
-}
-
-func (l *zapLogger) Log(level krtlog.Level, keyvals ...any) error {
-	keylen := len(keyvals)
-	if keylen == 0 || keylen%2 != 0 {
-		l.z.Warn(fmt.Sprint("Keyvalues must appear in pairs: ", keyvals))
+// Log implements the kratos logger interface on top of slog.
+func (l *slogLogger) Log(level krtlog.Level, keyvals ...any) error {
+	if len(keyvals)%2 != 0 {
+		l.l.Warn("kratos log: keyvals must appear in pairs", "keyvals", keyvals)
 		return nil
 	}
 
+	var slogLevel slog.Level
 	switch level {
 	case krtlog.LevelDebug:
-		l.z.Sugar().Debugw("", keyvals...)
+		slogLevel = slog.LevelDebug
 	case krtlog.LevelInfo:
-		l.z.Sugar().Infow("", keyvals...)
+		slogLevel = slog.LevelInfo
 	case krtlog.LevelWarn:
-		l.z.Sugar().Warnw("", keyvals...)
-	case krtlog.LevelError:
-		l.z.Sugar().Errorw("", keyvals...)
-	case krtlog.LevelFatal:
-		l.z.Sugar().Fatalw("", keyvals...)
+		slogLevel = slog.LevelWarn
+	case krtlog.LevelError, krtlog.LevelFatal:
+		slogLevel = slog.LevelError
+	default:
+		slogLevel = slog.LevelInfo
 	}
 
+	l.l.Log(context.Background(), slogLevel, "", keyvals...)
 	return nil
 }

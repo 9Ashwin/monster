@@ -63,5 +63,9 @@ tags
 
 # Custom
 /_output
+/bin
+coverage.out
+*.coverprofile
 
 **/.idea
+.DS_Store

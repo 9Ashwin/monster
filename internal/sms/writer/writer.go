@@ -8,8 +8,6 @@ import (
 
 // Writer is a log.Writer implementation that writes log messages to Kafka.
 type Writer struct {
-	// enabled is an atomic boolean indicating whether the logger is enabled.
-	enabled int32
 	// writer is the Kafka writer used to write log messages.
 	commonWriter *kafka.Writer
 	verifyWriter *kafka.Writer

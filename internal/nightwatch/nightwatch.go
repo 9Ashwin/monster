@@ -46,7 +46,6 @@ type Config struct {
 	UserWatcherMaxWorkers int64
 	// The list of watchers that should be disabled.
 	DisableWatchers []string
-	//Client          clientset.Interface
 }
 
 // CompletedConfig same as Config, just to swap private object.

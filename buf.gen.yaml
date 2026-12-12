@@ -1,0 +1,13 @@
+version: v2
+clean: false
+plugins:
+  # Local plugins so generation works offline once the toolchain is installed;
+  # `module=` maps the go_package option onto the repository layout.
+  - local: protoc-gen-go
+    out: .
+    opt:
+      - module=github.com/ashwinyue/monster
+  - local: protoc-gen-go-grpc
+    out: .
+    opt:
+      - module=github.com/ashwinyue/monster

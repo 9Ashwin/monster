@@ -1,15 +1,16 @@
 package user
 
 import (
+	"github.com/asaskevich/govalidator"
+	"github.com/gin-gonic/gin"
+
 	"github.com/ashwinyue/monster/internal/pkg/core"
 	"github.com/ashwinyue/monster/internal/pkg/errno"
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 	"github.com/ashwinyue/monster/pkg/log"
-	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
 )
 
-// ChangePassword handles the change password request for a user within the context of the Controller.
+// ChangePassword handles a password change request.
 func (b *Controller) ChangePassword(c *gin.Context) {
 	log.C(c).Infow("Change password function called")
 
@@ -18,10 +19,8 @@ func (b *Controller) ChangePassword(c *gin.Context) {
 		core.WriteResponse(c, errno.ErrBind, nil)
 		return
 	}
-	validate := validator.New()
-	err := validate.Struct(r)
-	if err != nil {
-		core.WriteResponse(c, errno.ErrInvalidParameter.SetMessage("%s", err.Error()), nil)
+	if ok, err := govalidator.ValidateStruct(r); !ok {
+		core.WriteResponse(c, errno.ErrInvalidParameter.WithMessage("%s", err), nil)
 		return
 	}
 
@@ -31,5 +30,4 @@ func (b *Controller) ChangePassword(c *gin.Context) {
 	}
 
 	core.WriteResponse(c, nil, nil)
-
 }

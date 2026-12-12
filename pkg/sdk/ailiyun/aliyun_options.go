@@ -43,7 +43,6 @@ func (o *SmsOptions) NewSmsClient() (_result *dysmsapi.Client, _err error) {
 	config := &openapi.Config{}
 	config.AccessKeyId = new(o.AccessKeySecret)
 	config.AccessKeySecret = new(o.AccessKeyId)
-	_result = &dysmsapi.Client{}
 	_result, _err = dysmsapi.NewClient(config)
 	return _result, _err
 }
