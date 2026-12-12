@@ -1,0 +1,43 @@
+http:
+  addr: 0.0.0.0:9093
+userCenterAddr: usercenter:3380
+mysql:
+  host: mysql:3306
+  database: monster
+  username: monster
+  password: "monster-dev-password"
+  log-level: 1
+redis:
+  addr: redis:6379
+  database: 0
+  password: "monster-dev-password"
+ailiyun:
+  accessKeyId: "123"
+  accessKeySecret: "123"
+commonKafka:
+  brokers: kafka:9092
+  topic: q_sms_common
+  reader:
+    group-id: sms
+verifyKafka:
+  brokers: kafka:9092
+  topic: q_sms_verify
+  reader:
+    group-id: sms
+uplinkKafka:
+  brokers: kafka:9092
+  topic: q_sms_uplink
+  reader:
+    group-id: sms
+monitorKafka:
+  brokers: kafka:9092
+  topic: q_monitor
+  reader:
+    group-id: monitor
+log:
+  level: info
+  format: json
+  enable-color: false
+  disable-caller: false
+  disable-stacktrace: false
+  output-paths: stdout

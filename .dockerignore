@@ -1,0 +1,7 @@
+.git
+.github
+bin
+.idea
+**/*_test.go
+docs
+examples

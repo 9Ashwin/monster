@@ -4,8 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/ashwinyue/monster/pkg/log"
 )
@@ -45,7 +44,7 @@ func (i *Idempotent) Token(ctx context.Context) (string, error) {
 		return "", nil
 	}
 
-	token := uuid.NewString()
+	token := uuid.New().String()
 	if err := i.ops.redis.Set(ctx, i.key(token), true, i.ttl()).Err(); err != nil {
 		return "", fmt.Errorf("idempotent: persist token: %w", err)
 	}

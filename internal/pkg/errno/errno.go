@@ -39,8 +39,7 @@ func Decode(err error) (int, string, string) {
 		return OK.HTTP, OK.Code, OK.Message
 	}
 
-	var typed *Errno
-	if errors.As(err, &typed) {
+	if typed, ok := errors.AsType[*Errno](err); ok {
 		return typed.HTTP, typed.Code, typed.Message
 	}
 

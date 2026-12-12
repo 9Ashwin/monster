@@ -26,6 +26,7 @@ func (b *Controller) CodeVerify(c *gin.Context) {
 	}
 
 	err := b.svc.CodeVerify(c, &r)
+	observeSMS("verify", err)
 	monitor.GetMonitor().LogKpi(
 		"VerifyCode Message",
 		c.Request.Header.Get(known.TraceIDKey),

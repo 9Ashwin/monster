@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/ashwinyue/monster/pkg/api/usercenter/v1"
 	"github.com/ashwinyue/monster/pkg/log"
+	"github.com/ashwinyue/monster/pkg/observability"
 	genericoptions "github.com/ashwinyue/monster/pkg/options"
 	"google.golang.org/grpc"
 )
@@ -85,6 +86,8 @@ func NewGRPCServer(
 		dialOptions = append(dialOptions, grpc.Creds(credentials.NewTLS(tlsConfig)))
 	}
 
+	// Trace every unary RPC and extract incoming trace context.
+	dialOptions = append(dialOptions, grpc.ChainUnaryInterceptor(observability.UnaryServerInterceptor()))
 	grpcsrv := grpc.NewServer(dialOptions...)
 	pb.RegisterUserCenterServer(grpcsrv, srv)
 	reflection.Register(grpcsrv)

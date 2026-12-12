@@ -14,6 +14,30 @@ import (
 // ErrDeliveryFailed means no configured provider accepted the message.
 var ErrDeliveryFailed = errors.New("mqs: all providers failed")
 
+// errDuplicate marks a token that another consumer already handled. It is
+// acknowledged to Kafka but counted separately from success.
+var errDuplicate = errors.New("mqs: duplicate message")
+
+// consumerResult classifies a consume outcome for metrics.
+func consumerResult(err error) string {
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, errDuplicate):
+		return "duplicate"
+	default:
+		return "error"
+	}
+}
+
+// ackDuplicate turns the duplicate sentinel into a successful acknowledgement.
+func ackDuplicate(err error) error {
+	if errors.Is(err, errDuplicate) {
+		return nil
+	}
+	return err
+}
+
 // deliver sends msg through the configured providers in order and stops at the
 // first success. The returned history record describes the attempt and is owned
 // by the caller, so every attempt is persisted exactly once.
@@ -27,13 +51,12 @@ func deliver(ctx context.Context, providers *factory.ProviderFactory, msg *types
 
 	var errs []error
 	for _, name := range msg.Providers {
-		provider, err := providers.GetSMSTemplateProvider(types.ProviderType(name))
-		if err != nil {
+		if _, err := providers.GetSMSTemplateProvider(types.ProviderType(name)); err != nil {
 			errs = append(errs, err)
 			continue
 		}
 
-		result, err := provider.Send(ctx, msg)
+		result, err := providers.Send(ctx, types.ProviderType(name), msg)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("provider %s: %w", name, err))
 			continue

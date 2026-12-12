@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -67,7 +68,7 @@ func (b *messageBiz) Send(ctx context.Context, rq *v1.SendMessageRequest) error 
 		PhoneNumber:  rq.Mobile,
 		SendTime:     time.Now().Format(time.RFC3339),
 		Content:      tm.Content,
-		SignName:     firstNonEmpty(rq.Brand, tm.Sign),
+		SignName:     cmp.Or(rq.Brand, tm.Sign),
 		RequestId:    requestID,
 		TemplateCode: tm.TemplateCode,
 		TemplateID:   tm.ID,
@@ -180,15 +181,6 @@ func maskPhone(phone string) string {
 		return phone
 	}
 	return phone[:3] + "****" + phone[7:]
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func splitList(value string) []string {

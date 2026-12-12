@@ -1,0 +1,17 @@
+mysql:
+  host: mysql:3306
+  database: monster
+  username: monster
+  password: "monster-dev-password"
+  log-level: 1
+redis:
+  addr: redis:6379
+  database: 0
+  password: "monster-dev-password"
+log:
+  level: info
+  format: json
+  enable-color: false
+  disable-caller: false
+  disable-stacktrace: false
+  output-paths: stdout

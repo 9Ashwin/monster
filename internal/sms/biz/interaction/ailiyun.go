@@ -23,7 +23,9 @@ func (b *interactionBiz) AILIYUNUplink(ctx context.Context, rq *v1.AILIYUNUplink
 		if seq, err := strconv.ParseInt(item.SequenceId, 10, 64); err == nil {
 			msg.SequenceId = seq
 		}
-		b.logger.WriteUplinkMessage(ctx, &msg)
+		if err := b.logger.WriteUplinkMessage(ctx, &msg); err != nil {
+			return err
+		}
 	}
 
 	return nil

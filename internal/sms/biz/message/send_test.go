@@ -39,21 +39,3 @@ func TestSplitList(t *testing.T) {
 		}
 	}
 }
-
-func TestFirstNonEmpty(t *testing.T) {
-	tests := []struct {
-		in   []string
-		want string
-	}{
-		{in: nil, want: ""},
-		{in: []string{"", ""}, want: ""},
-		{in: []string{"", "sign"}, want: "sign"},
-		{in: []string{"brand", "sign"}, want: "brand"},
-	}
-
-	for _, tt := range tests {
-		if got := firstNonEmpty(tt.in...); got != tt.want {
-			t.Errorf("firstNonEmpty(%v) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}

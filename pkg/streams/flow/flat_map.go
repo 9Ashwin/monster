@@ -81,7 +81,7 @@ func (fm *FlatMap[T, R]) doStream() {
 			}
 		}(elem.(T))
 	}
-	for i := 0; i < int(fm.parallelism); i++ {
+	for range int(fm.parallelism) {
 		sem <- struct{}{}
 	}
 	close(fm.out)

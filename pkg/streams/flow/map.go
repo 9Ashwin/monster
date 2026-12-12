@@ -77,7 +77,7 @@ func (m *Map[T, R]) doStream() {
 			m.out <- result                  // send result
 		}(elem.(T))
 	}
-	for i := 0; i < int(m.parallelism); i++ {
+	for range int(m.parallelism) {
 		sem <- struct{}{} // Make sure the sem channel is filled again
 	}
 	close(m.out)

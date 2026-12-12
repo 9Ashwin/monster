@@ -82,7 +82,7 @@ func (f *Filter[T]) doStream() {
 			}
 		}(elem.(T))
 	}
-	for i := 0; i < int(f.parallelism); i++ {
+	for range int(f.parallelism) {
 		sem <- struct{}{}
 	}
 	close(f.out)

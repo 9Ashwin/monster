@@ -18,10 +18,12 @@ import (
 	"github.com/ashwinyue/monster/internal/sms/writer"
 	"github.com/ashwinyue/monster/pkg/db"
 	"github.com/ashwinyue/monster/pkg/log"
+	"github.com/ashwinyue/monster/pkg/observability"
 	genericoptions "github.com/ashwinyue/monster/pkg/options"
 	ailiyunoptions "github.com/ashwinyue/monster/pkg/sdk/ailiyun"
 	"github.com/gin-gonic/gin"
 	"github.com/jinzhu/copier"
+	"time"
 )
 
 // Config represents the configuration of the service.
@@ -52,15 +54,25 @@ type completedConfig struct {
 
 // SmsServer represents the fake server.
 type SmsServer struct {
-	httpsrv Server
-	mqsrv   MqServer
-	mqsrv2  MqServer
-	mqsrv3  MqServer
-	config  completedConfig
+	httpsrv  Server
+	mqsrv    MqServer
+	mqsrv2   MqServer
+	mqsrv3   MqServer
+	config   completedConfig
+	shutdown observability.Shutdown
 }
 
 // New returns a new instance of SmsServer from the given config.
 func (c completedConfig) New() (*SmsServer, error) {
+	// Telemetry is initialized before anything else so startup failures are
+	// visible in traces too.
+	shutdown, err := observability.Init(context.Background(), observability.Config{
+		ServiceName: "monster-sms",
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	var ds store.IStore
 
 	var dbOptions db.MySQLOptions
@@ -120,11 +132,25 @@ func (c completedConfig) New() (*SmsServer, error) {
 	g := gin.New()
 
 	// Middlewares must be registered before the routes they should wrap.
+	// Telemetry runs first so it observes panics recovered further down.
 	g.Use(
+		observability.GinMiddleware("monster-sms"),
 		gin.Recovery(), header.NoCache, header.Cors, header.Secure,
 		trace.TraceID(), validate.Validation(ds),
 	)
 	installRouters(g, srv, userCenterClient)
+	observability.RegisterEndpoints(g, "monster-sms",
+		observability.Check{Name: "mysql", Fn: func(ctx context.Context) error {
+			sqlDB, err := ins.DB()
+			if err != nil {
+				return err
+			}
+			return sqlDB.PingContext(ctx)
+		}},
+		observability.Check{Name: "redis", Fn: func(ctx context.Context) error {
+			return rds.Ping(ctx).Err()
+		}},
+	)
 
 	httpsrv, err := NewHTTPServer(c.HTTPOptions, c.TLSOptions, g)
 	if err != nil {
@@ -157,7 +183,10 @@ func (c completedConfig) New() (*SmsServer, error) {
 	}
 
 	// Need start grpc server first. http server depends on grpc sever.
-	return &SmsServer{httpsrv: httpsrv, mqsrv: mqsrv, mqsrv2: mqsrv2, mqsrv3: mqsrv3, config: c}, nil
+	return &SmsServer{
+		httpsrv: httpsrv, mqsrv: mqsrv, mqsrv2: mqsrv2, mqsrv3: mqsrv3,
+		config: c, shutdown: shutdown,
+	}, nil
 }
 
 // Run is a method of the SmsServer struct that starts the server.
@@ -178,6 +207,12 @@ func (s *SmsServer) Run(stopCh <-chan struct{}) error {
 	s.mqsrv.GracefulStop()
 	s.mqsrv2.GracefulStop()
 	s.mqsrv3.GracefulStop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.shutdown(ctx); err != nil {
+		log.Errorw(err, "Failed to flush telemetry")
+	}
 
 	return nil
 }

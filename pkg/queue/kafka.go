@@ -70,7 +70,7 @@ func (c *KQueue) Stop() {
 	}
 }
 func (c *KQueue) startProducers() {
-	for i := 0; i < c.consumers; i++ {
+	for range c.consumers {
 		c.producerRoutines.Wrap(func() {
 			for {
 				msg, err := c.consumer.FetchMessage(context.Background())
@@ -92,7 +92,7 @@ func (c *KQueue) startProducers() {
 }
 
 func (c *KQueue) startConsumers() {
-	for i := 0; i < c.processors; i++ {
+	for range c.processors {
 		c.consumerRoutines.Wrap(func() {
 			for msg := range c.channel {
 				if err := c.handler.Consume(msg); err != nil {

@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/ashwinyue/monster/pkg/api/usercenter/v1"
+	"github.com/ashwinyue/monster/pkg/observability"
 )
 
 // Interface is the subset of the usercenter API the sms service depends on.
@@ -31,7 +32,10 @@ func New(addr string) (*Client, error) {
 	if addr == "" {
 		return nil, errors.New("usercenter: empty address")
 	}
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(observability.UnaryClientInterceptor()),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("usercenter: dial %s: %w", addr, err)
 	}

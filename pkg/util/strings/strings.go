@@ -1,8 +1,8 @@
 package strings
 
 import (
+	"cmp"
 	"slices"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -12,20 +12,6 @@ import (
 type frequencyInfo struct {
 	s         string
 	frequency int
-}
-
-type frequencyInfoSlice []frequencyInfo
-
-func (fi frequencyInfoSlice) Len() int {
-	return len(fi)
-}
-
-func (fi frequencyInfoSlice) Swap(i, j int) {
-	fi[i], fi[j] = fi[j], fi[i]
-}
-
-func (fi frequencyInfoSlice) Less(i, j int) bool {
-	return fi[j].frequency > fi[i].frequency
 }
 
 // Creates an slice of slice values not included in the other given slice.
@@ -135,7 +121,9 @@ func FrequencySort(list []string) []string {
 		})
 	}
 
-	sort.Sort(frequencyInfoSlice(infos))
+	slices.SortFunc(infos, func(a, b frequencyInfo) int {
+		return cmp.Compare(b.frequency, a.frequency)
+	})
 
 	ret := make([]string, 0, len(infos))
 	for _, info := range infos {
@@ -147,11 +135,7 @@ func FrequencySort(list []string) []string {
 
 // ContainsEqualFold returns true if a given slice 'slice' contains string 's' under unicode case-folding.
 func ContainsEqualFold(slice []string, s string) bool {
-	for _, item := range slice {
-		if strings.EqualFold(item, s) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(slice, func(item string) bool {
+		return strings.EqualFold(item, s)
+	})
 }

@@ -1,6 +1,7 @@
 package usercenter
 
 import (
+	"context"
 	"time"
 
 	"github.com/ashwinyue/monster/internal/pkg/known"
@@ -12,6 +13,7 @@ import (
 	"github.com/ashwinyue/monster/pkg/auth"
 	"github.com/ashwinyue/monster/pkg/db"
 	"github.com/ashwinyue/monster/pkg/log"
+	"github.com/ashwinyue/monster/pkg/observability"
 	genericoptions "github.com/ashwinyue/monster/pkg/options"
 	"github.com/ashwinyue/monster/pkg/token"
 	"github.com/gin-gonic/gin"
@@ -43,14 +45,22 @@ type completedConfig struct {
 
 // SmsServer represents the fake server.
 type SmsServer struct {
-	httpsrv Server
-	grpcsrv Server
-	config  completedConfig
+	httpsrv  Server
+	grpcsrv  Server
+	config   completedConfig
+	shutdown observability.Shutdown
 }
 
 // New returns a new instance of Server from the given config.
 // New initializes and returns a new SmsServer instance.
 func (c completedConfig) New() (*SmsServer, error) {
+	shutdown, err := observability.Init(context.Background(), observability.Config{
+		ServiceName: "monster-usercenter",
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	var ds store.IStore
 
 	// Copy MySQL options from the configuration.
@@ -95,10 +105,25 @@ func (c completedConfig) New() (*SmsServer, error) {
 	// Create a new Gin engine and register middlewares before the routes they
 	// must wrap: gin only applies handlers to routes registered afterwards.
 	g := gin.New()
-	g.Use(gin.Recovery(), header.NoCache, header.Cors, header.Secure, trace.TraceID())
+	g.Use(
+		observability.GinMiddleware("monster-usercenter"),
+		gin.Recovery(), header.NoCache, header.Cors, header.Secure, trace.TraceID(),
+	)
 
 	// Initialize routes for the Gin engine.
 	installRouters(g, srv, authz, tk)
+	observability.RegisterEndpoints(g, "monster-usercenter",
+		observability.Check{Name: "mysql", Fn: func(ctx context.Context) error {
+			sqlDB, err := ins.DB()
+			if err != nil {
+				return err
+			}
+			return sqlDB.PingContext(ctx)
+		}},
+		observability.Check{Name: "redis", Fn: func(ctx context.Context) error {
+			return rds.Ping(ctx).Err()
+		}},
+	)
 
 	// Initialize the HTTP server.
 	httpsrv, err := NewHTTPServer(c.HTTPOptions, c.TLSOptions, g)
@@ -116,7 +141,7 @@ func (c completedConfig) New() (*SmsServer, error) {
 	go grpcsrv.RunOrDie()
 
 	// Return the newly created SmsServer instance.
-	return &SmsServer{grpcsrv: grpcsrv, httpsrv: httpsrv, config: c}, nil
+	return &SmsServer{grpcsrv: grpcsrv, httpsrv: httpsrv, config: c, shutdown: shutdown}, nil
 }
 
 func (s *SmsServer) Run(stopCh <-chan struct{}) error {
@@ -131,6 +156,12 @@ func (s *SmsServer) Run(stopCh <-chan struct{}) error {
 	// and then shutdown the depended service.
 	s.httpsrv.GracefulStop()
 	s.grpcsrv.GracefulStop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.shutdown(ctx); err != nil {
+		log.Errorw(err, "Failed to flush telemetry")
+	}
 
 	return nil
 }

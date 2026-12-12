@@ -3,30 +3,60 @@ package writer
 import (
 	"context"
 	"encoding/json"
-	"github.com/ashwinyue/monster/internal/sms/types"
-	"github.com/ashwinyue/monster/pkg/log"
+	"fmt"
+
 	"github.com/segmentio/kafka-go"
+
+	"github.com/ashwinyue/monster/internal/sms/types"
+	"github.com/ashwinyue/monster/pkg/observability"
 )
 
-const (
-	VerificationMessage = "VERIFICATION_MESSAGE"
-)
-
-// WriteMessage writes a log message for the common message.
+// WriteMessage publishes a template message to the topic matching its type.
+//
+// Verification messages go to the verification topic and everything else to
+// the common topic; the previous branch had these two swapped.
 func (l *Writer) WriteMessage(ctx context.Context, msg *types.TemplateMsgRequest, messageType string) error {
-	out, _ := json.Marshal(msg)
-	if messageType == VerificationMessage {
-		return l.commonWriter.WriteMessages(ctx, kafka.Message{Value: out})
-	} else {
-		return l.verifyWriter.WriteMessages(ctx, kafka.Message{Value: out})
+	writer := l.commonWriter
+	if messageType == types.VerificationMessage {
+		writer = l.verifyWriter
 	}
 
+	ctx, span := observability.StartProducerSpan(ctx, writer.Topic)
+	defer span.End()
+
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		observability.SpanError(span, err)
+		return fmt.Errorf("writer: marshal message: %w", err)
+	}
+
+	var headers []kafka.Header
+	observability.InjectKafka(ctx, &headers)
+
+	if err := writer.WriteMessages(ctx, kafka.Message{Value: payload, Headers: headers}); err != nil {
+		observability.SpanError(span, err)
+		return fmt.Errorf("writer: publish to %s: %w", writer.Topic, err)
+	}
+	return nil
 }
 
-// WriteUplinkMessage writes a log message for the uplink message.
-func (l *Writer) WriteUplinkMessage(ctx context.Context, msg *types.UplinkMsgRequest) {
-	out, _ := json.Marshal(msg)
-	if err := l.uplinkWriter.WriteMessages(ctx, kafka.Message{Value: out}); err != nil {
-		log.Errorw(err, "Failed to write kafka messages")
+// WriteUplinkMessage publishes an uplink message.
+func (l *Writer) WriteUplinkMessage(ctx context.Context, msg *types.UplinkMsgRequest) error {
+	ctx, span := observability.StartProducerSpan(ctx, l.uplinkWriter.Topic)
+	defer span.End()
+
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		observability.SpanError(span, err)
+		return fmt.Errorf("writer: marshal uplink: %w", err)
 	}
+
+	var headers []kafka.Header
+	observability.InjectKafka(ctx, &headers)
+
+	if err := l.uplinkWriter.WriteMessages(ctx, kafka.Message{Value: payload, Headers: headers}); err != nil {
+		observability.SpanError(span, err)
+		return fmt.Errorf("writer: publish uplink: %w", err)
+	}
+	return nil
 }

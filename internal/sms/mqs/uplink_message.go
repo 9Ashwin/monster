@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
+	"uuid"
 
 	"github.com/ashwinyue/monster/internal/pkg/meta"
 	"github.com/ashwinyue/monster/internal/sms/model"
 	"github.com/ashwinyue/monster/internal/sms/store"
 	"github.com/ashwinyue/monster/internal/sms/types"
 	"github.com/ashwinyue/monster/pkg/log"
+	"github.com/ashwinyue/monster/pkg/observability"
 )
 
 // UplinkMessageConsumer records messages users send back to the provider.
@@ -34,12 +35,20 @@ func (l *UplinkMessageConsumer) Consume(elem any) error {
 		return fmt.Errorf("mqs: unexpected message type %T", elem)
 	}
 
+	ctx := observability.ExtractKafka(l.ctx, val.Headers)
+	ctx, span := observability.StartConsumerSpan(ctx, "uplink")
+	defer span.End()
+
 	var msg types.UplinkMsgRequest
 	if err := json.Unmarshal(val.Value, &msg); err != nil {
+		observability.SpanError(span, err)
 		return fmt.Errorf("mqs: decode uplink message: %w", err)
 	}
 
-	return l.handleSmsRequest(l.ctx, &msg)
+	err := l.handleSmsRequest(ctx, &msg)
+	observability.ObserveConsumer("uplink", consumerResult(err))
+	observability.SpanError(span, err)
+	return ackDuplicate(err)
 }
 
 func (l *UplinkMessageConsumer) handleSmsRequest(ctx context.Context, msg *types.UplinkMsgRequest) error {
@@ -48,8 +57,7 @@ func (l *UplinkMessageConsumer) handleSmsRequest(ctx context.Context, msg *types
 		return err
 	}
 	if !owned {
-		log.C(ctx).Infow("duplicate uplink skipped", "requestId", msg.RequestId)
-		return nil
+		return errDuplicate
 	}
 
 	filter := map[string]any{
@@ -67,7 +75,7 @@ func (l *UplinkMessageConsumer) handleSmsRequest(ctx context.Context, msg *types
 	}
 
 	interaction := &model.InteractionM{
-		InteractionID: uuid.NewString(),
+		InteractionID: uuid.New().String(),
 		Mobile:        msg.PhoneNumber,
 		Content:       msg.Content,
 		Param:         msg.DestCode,

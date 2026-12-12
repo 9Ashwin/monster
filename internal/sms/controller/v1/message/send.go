@@ -19,6 +19,7 @@ func (b *Controller) Send(c *gin.Context) {
 	}
 
 	err := b.svc.SendMessage(c, &r)
+	observeSMS("send", err)
 	monitor.GetMonitor().LogKpi(
 		"Template Message",
 		c.Request.Header.Get(known.TraceIDKey),

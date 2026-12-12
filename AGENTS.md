@@ -18,9 +18,11 @@ internal/sms             templates, rate limits, verification codes, providers
 internal/pump            Kafka -> Mongo ETL
 internal/nightwatch      async watchers (history cleanup, user state)
 internal/pkg             shared internal adapters (clients, errno, middleware)
-pkg                      reusable packages (log, token, idempotent, streams)
+pkg                      reusable packages (log, observability, token, idempotent)
 api/proto                protobuf sources, generated with buf into pkg/api
-configs/appconfig        service config templates
+configs/appconfig        service config templates (+ docker/ overrides)
+test/integration         separate Go module: testcontainers-backed tests
+docker-compose.yml       full stack: MySQL, Redis, Kafka, Mongo, Jaeger, monitoring
 ```
 
 Request flow for the core path:
@@ -43,20 +45,30 @@ consumer -> idempotency -> provider factory -> sms_history
   the attempt failed and should be retried.
 - Provider adapters are pure I/O. History rows are written once, by consumers.
 - Middleware must be registered before routes (`gin.Engine.Use` only affects
-  routes added afterwards).
+  routes added afterwards). Telemetry middleware goes first so it observes
+  panics recovered further down.
+- Every request path must keep its `context.Context`. HTTP, gRPC and Kafka all
+  propagate W3C trace context; producer spans inject headers at the writer,
+  consumer spans extract them in `Consume`.
+- Provider calls go through `ProviderFactory.Send` (retry + circuit breaker);
+  never call a provider directly from a consumer.
+- Metrics come from `pkg/observability`; do not register collectors ad hoc.
+  Keep route labels from `c.FullPath()` (no raw IDs).
 
 ## Build and quality gates
 
 ```bash
-make check        # gofmt, go vet, go test -race
-make lint         # golangci-lint (see .golangci.yml)
-make proto        # buf lint + buf generate
-make proto-check  # fail when generated code is stale
-make build        # ./bin/<service>
+make check             # gofmt, go vet, go test -race
+make lint              # golangci-lint (see .golangci.yml)
+make test-integration  # testcontainers MySQL/Redis (separate module)
+make bench             # micro-benchmarks
+make proto             # buf lint + buf generate
+make proto-check       # fail when generated code is stale
+make build             # ./bin/<service>
 ```
 
-CI runs `make check`, `make lint` and `make proto-check`. A change is done only
-when all three pass.
+CI runs `make check`, `make lint`, `make proto-check` and the integration
+module. A change is done only when all of them pass.
 
 ## Protobuf
 

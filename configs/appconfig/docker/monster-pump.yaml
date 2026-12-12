@@ -1,0 +1,23 @@
+redis:
+  addr: redis:6379
+  database: 0
+  password: "monster-dev-password"
+monitorKafka:
+  brokers: kafka:9092
+  topic: q_monitor
+  reader:
+    group-id: pump
+mongo:
+  url: mongo:27017
+  database: monster
+  collection: events
+  username: monster
+  password: "monster-dev-password"
+  timeout: 30s
+log:
+  level: info
+  format: json
+  enable-color: false
+  disable-caller: false
+  disable-stacktrace: false
+  output-paths: stdout

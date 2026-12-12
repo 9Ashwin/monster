@@ -1,129 +1,96 @@
-/*
- Navicat Premium Data Transfer
-
- Source Server         : MariaDb
- Source Server Type    : MariaDB
- Source Server Version : 110202
- Source Host           : localhost:3306
- Source Schema         : monster
-
- Target Server Type    : MariaDB
- Target Server Version : 110202
- File Encoding         : 65001
-
- Date: 07/09/2024 13:24:05
-*/
+-- Monster schema for MySQL 8. Intended for a fresh database (init script or
+-- `mysql monster < configs/monster.sql`). Demo rows live in configs/seed.sql.
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
--- ----------------------------
--- Table structure for casbin_rule
--- ----------------------------
-DROP TABLE IF EXISTS `casbin_rule`;
-CREATE TABLE `casbin_rule`  (
-  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `ptype` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v0` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v1` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v2` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v3` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v4` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  `v5` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `idx_casbin_rule`(`ptype`, `v0`, `v1`, `v2`, `v3`, `v4`, `v5`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `casbin_rule` (
+  `id`    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ptype` VARCHAR(100) NULL,
+  `v0`    VARCHAR(100) NULL,
+  `v1`    VARCHAR(100) NULL,
+  `v2`    VARCHAR(100) NULL,
+  `v3`    VARCHAR(100) NULL,
+  `v4`    VARCHAR(100) NULL,
+  `v5`    VARCHAR(100) NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_casbin_rule` (`ptype`, `v0`, `v1`, `v2`, `v3`, `v4`, `v5`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- ----------------------------
--- Table structure for sms_configuration
--- ----------------------------
-DROP TABLE IF EXISTS `sms_configuration`;
-CREATE TABLE `sms_configuration`  (
-  `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `config_key` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `config_value` text CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `template_code` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `order` tinyint(1) NULL DEFAULT NULL,
-  `create_at` datetime NULL DEFAULT NULL,
-  `update_at` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 83 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `uc_user` (
+  `id`        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username`  VARCHAR(255) NOT NULL,
+  `password`  VARCHAR(255) NOT NULL,
+  `nickname`  VARCHAR(30)  NOT NULL,
+  `email`     VARCHAR(256) NOT NULL,
+  `phone`     VARCHAR(16)  NOT NULL,
+  `status`    VARCHAR(64)  NULL COMMENT 'registered, active, disabled, blacklisted, locked, deleted',
+  `createdAt` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updatedAt` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- ----------------------------
--- Table structure for sms_history
--- ----------------------------
-DROP TABLE IF EXISTS `sms_history`;
-CREATE TABLE `sms_history`  (
-  `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `mobile` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `send_time` datetime NULL DEFAULT NULL,
-  `status` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `content` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `code` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `message` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `message_id` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `message_template_id` bigint(20) NULL DEFAULT NULL,
-  `report` mediumtext CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `sms_template` (
+  `id`            BIGINT NOT NULL AUTO_INCREMENT,
+  `template_name` VARCHAR(255) NOT NULL,
+  `template_code` VARCHAR(255) NOT NULL,
+  `type`          VARCHAR(50)  NOT NULL COMMENT 'COMMON_MESSAGE or VERIFICATION_MESSAGE',
+  `content`       TEXT         NOT NULL,
+  `sign`          VARCHAR(200) NULL DEFAULT '',
+  `provider`      VARCHAR(50)  NULL,
+  `region`        VARCHAR(50)  NULL COMMENT 'country/region',
+  `providers`     VARCHAR(50)  NULL COMMENT 'comma-separated provider order',
+  `created_at`    DATETIME     NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_template_code` (`template_code`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- ----------------------------
--- Table structure for sms_interaction
--- ----------------------------
-DROP TABLE IF EXISTS `sms_interaction`;
-CREATE TABLE `sms_interaction`  (
-  `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `interaction_id` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `mobile` varchar(30) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `content` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `param` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `provider` varchar(20) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `account` varchar(20) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `receive_time` datetime NULL DEFAULT NULL,
-  `created_at` datetime NULL DEFAULT NULL,
-  `updated_at` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `INDEX_INTERACTION_ID`(`interaction_id`) USING BTREE,
-  INDEX `INDEX_MOBILE_AND_CONTENT`(`mobile`, `content`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 3 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `sms_configuration` (
+  `id`            BIGINT NOT NULL AUTO_INCREMENT,
+  `config_key`    VARCHAR(255) NOT NULL,
+  `config_value`  TEXT         NOT NULL,
+  `template_code` VARCHAR(64)  NOT NULL,
+  `order`         TINYINT      NULL DEFAULT 0,
+  `create_at`     DATETIME     NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_at`     DATETIME     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_template_code` (`template_code`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- ----------------------------
--- Table structure for sms_template
--- ----------------------------
-DROP TABLE IF EXISTS `sms_template`;
-CREATE TABLE `sms_template`  (
-  `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `template_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `template_code` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `type` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `content` text CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `sign` varchar(200) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT '',
-  `provider` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `region` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL COMMENT 'country/region',
-  `providers` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL,
-  `created_at` datetime NULL DEFAULT NULL,
-  `updated_at` datetime NULL DEFAULT NULL,
-  PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `sms_history` (
+  `id`                  BIGINT NOT NULL AUTO_INCREMENT,
+  `mobile`              VARCHAR(255) NULL,
+  `send_time`           DATETIME     NULL,
+  `status`              VARCHAR(255) NULL,
+  `content`             VARCHAR(255) NULL,
+  `code`                VARCHAR(255) NULL,
+  `message`             VARCHAR(255) NULL,
+  `message_id`          VARCHAR(255) NULL,
+  `message_template_id` BIGINT       NULL,
+  `report`              MEDIUMTEXT   NULL,
+  `created_at`          TIMESTAMP    NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`          TIMESTAMP    NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_mobile_send_time` (`mobile`, `send_time`),
+  KEY `idx_message_id` (`message_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- ----------------------------
--- Table structure for uc_user
--- ----------------------------
-DROP TABLE IF EXISTS `uc_user`;
-CREATE TABLE `uc_user`  (
-  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `username` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `password` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `nickname` varchar(30) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `email` varchar(256) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `phone` varchar(16) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
-  `status` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NULL DEFAULT NULL COMMENT 'user status: registered, active, disabled, blacklisted, locked, deleted',
-  `createdAt` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updatedAt` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `username`(`username`) USING BTREE
-) ENGINE = MyISAM AUTO_INCREMENT = 48 CHARACTER SET = utf8mb3 COLLATE = utf8mb3_general_ci ROW_FORMAT = Dynamic;
+CREATE TABLE IF NOT EXISTS `sms_interaction` (
+  `id`             BIGINT NOT NULL AUTO_INCREMENT,
+  `interaction_id` VARCHAR(100) NOT NULL,
+  `mobile`         VARCHAR(30)  NOT NULL,
+  `content`        VARCHAR(100) NOT NULL,
+  `param`          VARCHAR(50)  NULL,
+  `provider`       VARCHAR(20)  NULL,
+  `account`        VARCHAR(20)  NULL,
+  `receive_time`   DATETIME     NULL,
+  `created_at`     DATETIME     NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`     DATETIME     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `INDEX_INTERACTION_ID` (`interaction_id`),
+  KEY `INDEX_MOBILE_AND_CONTENT` (`mobile`, `content`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;
