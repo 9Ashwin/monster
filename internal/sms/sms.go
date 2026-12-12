@@ -130,6 +130,10 @@ func (c completedConfig) New() (*SmsServer, error) {
 	gin.SetMode(gin.ReleaseMode)
 	// create a gin engine
 	g := gin.New()
+	// Let handlers receive values (notably the OTel span) from the request
+	// context; without fallback a *gin.Context passed as context.Context only
+	// exposes gin's own keys, which silently breaks trace propagation.
+	g.ContextWithFallback = true
 
 	// Middlewares must be registered before the routes they should wrap.
 	// Telemetry runs first so it observes panics recovered further down.

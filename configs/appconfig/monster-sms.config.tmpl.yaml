@@ -41,22 +41,22 @@ commonKafka:
   topic: q_sms_common
   reader:
     partition: 0
-    group-id: testg
+    group-id: sms-common
 verifyKafka:
   brokers: 127.0.0.1:9092
   topic: q_sms_verify
   reader:
     partition: 0
-    group-id: testg
+    group-id: sms-verify
 uplinkKafka:
   brokers: 127.0.0.1:9092
   topic: q_sms_uplink
   reader:
     partition: 0
-    group-id: testg
+    group-id: sms-uplink
 monitorKafka:
   brokers: 127.0.0.1:9092
   topic: q_monitor
   reader:
     partition: 0
-    group-id: testg
+    group-id: monitor

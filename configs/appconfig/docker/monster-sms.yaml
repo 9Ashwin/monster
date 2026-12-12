@@ -17,18 +17,24 @@ ailiyun:
 commonKafka:
   brokers: kafka:9092
   topic: q_sms_common
+  consumers: 1
+  processors: 4
   reader:
-    group-id: sms
+    group-id: sms-common
 verifyKafka:
   brokers: kafka:9092
   topic: q_sms_verify
+  consumers: 1
+  processors: 4
   reader:
-    group-id: sms
+    group-id: sms-verify
 uplinkKafka:
   brokers: kafka:9092
   topic: q_sms_uplink
+  consumers: 1
+  processors: 4
   reader:
-    group-id: sms
+    group-id: sms-uplink
 monitorKafka:
   brokers: kafka:9092
   topic: q_monitor

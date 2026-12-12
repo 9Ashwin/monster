@@ -105,6 +105,9 @@ func (c completedConfig) New() (*SmsServer, error) {
 	// Create a new Gin engine and register middlewares before the routes they
 	// must wrap: gin only applies handlers to routes registered afterwards.
 	g := gin.New()
+	// Propagate request-context values (including the OTel span) to handlers
+	// that consume *gin.Context as a context.Context.
+	g.ContextWithFallback = true
 	g.Use(
 		observability.GinMiddleware("monster-usercenter"),
 		gin.Recovery(), header.NoCache, header.Cors, header.Secure, trace.TraceID(),

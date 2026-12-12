@@ -1,8 +1,11 @@
 
 # Shared multi-stage build; pick the service with --build-arg SERVICE=...
-ARG SERVICE=monster-sms
-
 FROM golang:1.27 AS build
+ARG SERVICE=monster-sms
+# Override for networks where proxy.golang.org is unreliable:
+#   --build-arg GOPROXY=https://goproxy.cn,direct
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
 WORKDIR /src
 
 COPY go.mod go.sum ./

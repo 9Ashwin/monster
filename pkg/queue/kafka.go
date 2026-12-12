@@ -56,8 +56,12 @@ func NewKQueue(kafkaOptions *genericoptions.KafkaOptions, handler ConsumeHandler
 }
 
 func (c *KQueue) Start() {
-	go c.startConsumers()
-	go c.startProducers()
+	// Start the worker pools synchronously so their WaitGroup counters are
+	// registered before Wait is called. Launching them in goroutines raced
+	// with producerRoutines.Wait: Wait could observe a zero counter, close
+	// c.channel early, and panic the producers with "send on closed channel".
+	c.startConsumers()
+	c.startProducers()
 
 	c.producerRoutines.Wait()
 	close(c.channel)
